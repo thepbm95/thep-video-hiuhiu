@@ -1,0 +1,54 @@
+{
+  "restaurant": "Cửa hàng mẫu",
+  "source": "samples/catalog-tmdt-mau.json",
+  "currency_unit": "nghìn đồng",
+  "vat_included": true,
+  "notes": [
+    "Tệp danh mục sản phẩm mẫu dùng để thử nghiệm pipeline (thay bằng sản phẩm thật của bạn trước khi xuất video)."
+  ],
+  "needs_owner_review": false,
+  "owner_approved_on": "2026-12-11",
+  "aliases_to_confirm": [],
+  "extras": [],
+  "items": [
+    {
+      "category": "Phụ kiện công nghệ",
+      "name": "Tai nghe chống ồn Studio ANC",
+      "page": 1,
+      "price": 1290,
+      "signature": true,
+      "note": "Pin 40 giờ, sạc nhanh USB-C.",
+      "aliases": ["Tai nghe Studio ANC", "Tai nghe chống ồn"]
+    },
+    {
+      "category": "Phụ kiện công nghệ",
+      "name": "Đèn bàn LED bảo vệ mắt",
+      "page": 1,
+      "price": 450,
+      "signature": false,
+      "note": "3 mức ánh sáng ấm/trung tính/trắng.",
+      "aliases": ["Đèn bàn LED"]
+    },
+    {
+      "category": "Đồ dùng hàng ngày",
+      "name": "Bình giữ nhiệt inox 500ml",
+      "page": 2,
+      "price": 280,
+      "signature": false,
+      "note": "Giữ nóng 8 giờ, giữ lạnh 12 giờ.",
+      "aliases": ["Bình giữ nhiệt 500ml"]
+    }
+  ],
+  "sets": [
+    {
+      "name": "Combo Góc Làm Việc Gọn",
+      "page": 2,
+      "price": 690,
+      "serves": 1,
+      "dishes": [
+        "Đèn bàn LED bảo vệ mắt",
+        "Bình giữ nhiệt inox 500ml"
+      ]
+    }
+  ]
+}

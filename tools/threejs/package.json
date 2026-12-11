@@ -1,0 +1,11 @@
+{
+  "name": "studio-threejs-stage",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Headless Three.js stage for AI Video Studio effects (rendered by vian_studio.rendering.threejs)",
+  "dependencies": {
+    "playwright-core": "1.64.1",
+    "three": "^0.170.0"
+  }
+}

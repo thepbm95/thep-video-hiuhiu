@@ -1,0 +1,150 @@
+# thep-video-hiuhiu — AI Video Studio cục bộ (Windows & macOS)
+
+Công cụ dựng video ngắn dọc **9:16** (TikTok, Reels, Shorts) chạy hoàn toàn trên máy tính của bạn: tự động phân tích kho clip nguồn, dùng AI viết kịch bản bám sát cảnh quay thật và danh mục sản phẩm đã xác minh, dựng video bằng FFmpeg với bộ hiệu ứng/chữ/chuyển cảnh có sẵn (kèm tuỳ chọn 3D Three.js), và cho phép người dùng xem trước — góp ý — duyệt trước khi xuất bản.
+
+Phù hợp cho hai nhóm người dùng:
+- **Thương mại điện tử / Chủ shop / Content team**: cài bằng một lệnh, thao tác trên giao diện web trực quan, kiểm soát tên sản phẩm để AI không bịa thông tin.
+- **Người làm công nghệ / Dev**: cấu trúc rõ ràng (FastAPI + SQLite + Next.js + FFmpeg), hỗ trợ tắt/mở từng bộ ML, chọn nguồn AI CLI (`claude`, `codex`, `agy`), tuỳ biến quy tắc biên tập và cấu hình qua `.env`.
+
+> **Không có clip và không có dữ liệu thương hiệu nào đóng sẵn trong gói.** Bạn nhập danh mục sản phẩm/dịch vụ và kho clip của chính mình sau khi cài.
+
+---
+
+## 1. Cài đặt một lệnh
+
+### Windows (10 / 11, PowerShell)
+
+Mở PowerShell tại thư mục dự án:
+
+```powershell
+# Xem trước các bước sẽ làm (không cài, không ghi gì)
+powershell -ExecutionPolicy Bypass -File scripts\cai-dat.ps1 -ThuKho
+
+# Cài đặt đầy đủ (có gói ML phân tích giọng nói, chữ trên hình, tìm cảnh bằng ngữ nghĩa)
+powershell -ExecutionPolicy Bypass -File scripts\cai-dat.ps1
+```
+
+### macOS (Apple Silicon & Intel, Terminal)
+
+Mở Terminal tại thư mục dự án:
+
+```bash
+# Xem trước các bước sẽ làm (không cài, không ghi gì)
+bash scripts/cai-dat.sh --thu-kho
+
+# Cài đặt đầy đủ
+bash scripts/cai-dat.sh
+```
+
+### Script cài đặt làm gì?
+Script sẽ kiểm tra và **hỏi trước rồi mới cài** các công cụ cần thiết (qua `winget` trên Windows hoặc `Homebrew` trên macOS): **Python 3.12**, **uv**, **Node.js LTS (>= 20)**, **pnpm**, **FFmpeg / ffprobe**. Sau đó tự động:
+1. Cài thư viện Python (`uv sync --inexact --extra ml`; gói ML gồm PyTorch, faster-whisper, EasyOCR, OpenCLIP nặng vài GB).
+2. Cài và build giao diện web (`pnpm --dir apps/web install --frozen-lockfile` + `build`).
+3. Tạo tệp `.env` từ `.env.example` (giữ nguyên nếu đã có) và khởi tạo cơ sở dữ liệu SQLite tại `data/` (`alembic upgrade head`).
+4. Tạo hồ sơ dự án sạch và hỏi đường dẫn thư mục clip nguồn có sẵn (tùy chọn) để nhập + phân tích vào kho — **chỉ đọc**, không sửa hay xoá tệp gốc.
+
+### Các tuỳ chọn hữu ích khi cài
+
+| Mục đích | Windows (`cai-dat.ps1`) | macOS (`cai-dat.sh`) |
+|---|---|---|
+| Chạy thử, không thay đổi máy | `-ThuKho` | `--thu-kho` |
+| Tự động đồng ý cài công cụ thiếu | `-DongY` | `--dong-y` |
+| Cài nhẹ, bỏ gói ML (không tải vài GB) | `-KhongML` | `--khong-ml` |
+| Truyền sẵn thư mục clip để nối kho | `-KhoClip "<thư mục>"` | `--kho-clip "<thư mục>"` |
+| Bỏ qua bước hỏi thư mục clip | `-BoQuaKhoClip` | `--bo-qua-kho-clip` |
+| Chỉ dùng công cụ đã có sẵn | `-BoQuaCaiPhanMem` | `--bo-qua-cai-phan-mem` |
+
+> **Lưu ý phần cứng cho ML**: Trên Windows có GPU NVIDIA (CUDA), bộ phân tích tự tận dụng GPU (`auto`). Trên máy không có GPU rời hoặc macOS, quá trình phân tích chạy trên CPU (ổn định nhưng chậm hơn với kho clip lớn). Nếu máy cấu hình thấp, cài với `-KhongML` / `--khong-ml` và đặt các `*_PROVIDER=none` trong `.env`.
+
+---
+
+## 2. Khởi động, khởi động lại và dừng studio
+
+**Windows:**
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\chay.ps1               # Chạy và mở trình duyệt
+powershell -ExecutionPolicy Bypass -File scripts\chay.ps1 -KhoiDongLai  # Khởi động lại
+powershell -ExecutionPolicy Bypass -File scripts\chay.ps1 -Dung         # Dừng studio
+```
+
+**macOS:**
+```bash
+bash scripts/chay.sh                   # Chạy và mở trình duyệt
+bash scripts/chay.sh --khoi-dong-lai   # Khởi động lại
+bash scripts/chay.sh --dung            # Dừng studio
+```
+
+Trình duyệt sẽ mở `http://127.0.0.1:8000`. Nhập tên hiển thị để bắt đầu phiên làm việc (không dùng mã PIN; ứng dụng chỉ nhận kết nối từ chính máy tính đang chạy).
+
+---
+
+## 3. Kết nối AI viết kịch bản (dùng gói đăng ký, không API key)
+
+Studio được thiết kế để dùng **gói đăng ký AI sẵn có trên máy của bạn**, không yêu cầu nhập API key trả phí theo token. Chọn nhà cung cấp trong `.env` qua biến `VIAN_AI_PROVIDER`:
+
+1. **Claude Code CLI** (`VIAN_AI_PROVIDER=claude`, mặc định):
+   - Cài Claude Code CLI, chạy `claude` rồi gõ `/login` để đăng nhập bằng gói đăng ký (Pro/Max).
+   - Studio gọi `claude -p` ở chế độ an toàn và chủ động lọc bỏ biến `ANTHROPIC_*` để tránh phát sinh cước API.
+2. **Codex CLI** (`VIAN_AI_PROVIDER=codex`):
+   - Cài Codex CLI hoặc extension ChatGPT VS Code và đăng nhập tài khoản ChatGPT trên máy.
+3. **Antigravity CLI** (`VIAN_AI_PROVIDER=agy`):
+   - Cài `agy` và đăng nhập tài khoản Google của bạn trên máy.
+
+---
+
+## 4. Thiết lập dự án lần đầu (5 phút)
+
+1. **Tuỳ chỉnh mô tả thương hiệu**: Mở `.env`, cập nhật `VIAN_BRAND_BRIEF` (và `VIAN_TIKTOK_CHANNEL_URL` nếu muốn quét kênh) cho đúng ngành hàng của bạn.
+2. **Nhập danh mục sản phẩm đã xác minh**:
+   - Xem tệp mẫu trung tính trong `samples/catalog-tmdt-mau.json`, chỉnh theo sản phẩm/dịch vụ của bạn rồi tải lên tại **Cài đặt > Danh mục sản phẩm** (hoặc chạy CLI `uv run python -m vian_studio.brand.import_menu --file samples/catalog-tmdt-mau.json --reviewer "<tên bạn>"`).
+3. **Thông tin thẻ kết thúc (End Card)**: Xem mẫu `samples/brand-profile-mau.json` hoặc vào **Cài đặt > Thông tin thương hiệu** để nhập tên thương hiệu, địa chỉ/kênh bán, hotline hoặc lời mời (tùy chọn).
+4. **Thêm kho clip**: Tải clip trực tiếp tại trang **Kho clip** hoặc nối thư mục clip bằng `scripts\noi-kho-clip.ps1` / `scripts/noi-kho-clip.sh`.
+5. **Tạo video**: Nhập ý tưởng hoặc chọn kiểu video → xem bảng phân cảnh → biên tập & góp ý → dựng video → duyệt và tải MP4.
+
+### Chính sách âm thanh (khuyên dùng cho kênh bán hàng)
+Để tránh vấn đề bản quyền nhạc khi đăng trên TikTok/Reels/Shorts, bạn có thể xuất video **không nhạc** rồi chọn nhạc xu hướng trực tiếp trong app lúc đăng bằng cách đặt trong `.env`:
+```ini
+VIAN_RENDER_SOURCE_AUDIO=mute
+VIAN_RENDER_ALLOW_SILENT=true
+```
+
+---
+
+## 5. Cấu trúc thư mục
+
+| Thư mục / Tệp | Vai trò |
+|---|---|
+| `apps/api/` | Backend FastAPI, SQLAlchemy 2.0, Alembic migrations, worker, pipeline AI & FFmpeg |
+| `apps/web/` | Giao diện web Next.js (xuất tĩnh tại `apps/web/out`) |
+| `assets/fonts/` | Bộ 18 font tiếng Việt (SIL OFL 1.1) + cấu hình `font-packs.json` |
+| `samples/` | Mẫu JSON danh mục sản phẩm & hồ sơ thương hiệu trung tính để chạy thử |
+| `scripts/` | Script cài đặt/chạy/nối kho/sao lưu cho Windows (`.ps1`) và macOS (`.sh`), bộ quét riêng tư |
+| `docs/` | Tài liệu vận hành (`operations.md`), chuyển giao (`handoff.md`), quy tắc biên tập (`editorial-rules.md`) |
+| `tools/threejs/` | Bộ dựng hiệu ứng 3D không đầu (tùy chọn qua `VIAN_RENDER_THREEJS=true`) |
+| `tests/` | Bộ kiểm thử tự động (`pytest`, `vitest`) |
+
+---
+
+## 6. An toàn, riêng tư và giấy phép
+
+- **Chỉ chạy cục bộ (`127.0.0.1`)**: Ứng dụng từ chối khởi động nếu cấu hình nghe trên địa chỉ mạng ngoài. **Không** đặt reverse proxy hay tunnel trước ứng dụng vì ứng dụng không dùng mật khẩu đăng nhập.
+- **Quét riêng tư**: Chạy `python3 scripts/quet-rieng-tu.py` (macOS) hoặc `python -I scripts\quet-rieng-tu.py` (Windows) để kiểm tra không lọt email, đường dẫn máy, khóa API hay số điện thoại cá nhân.
+- **Giấy phép**:
+  - Mã nguồn studio: **MIT License** (`LICENSE`, Copyright © 2026 thepbm95).
+  - Bộ font tiếng Việt (`assets/fonts/`, `apps/api/src/vian_studio/rendering/fonts/`, `apps/web/src/app/fonts/`): **SIL Open Font License 1.1**.
+  - Bộ sticker emoji (`apps/api/src/vian_studio/rendering/stickers/`): **Apache License 2.0** (Noto Emoji).
+
+---
+
+## English Summary
+
+**thep-video-hiuhiu** is a local-first **9:16 short-form AI Video Studio** (FastAPI + SQLite + Next.js + FFmpeg) for Windows and macOS. It analyzes your local clip library (PySceneDetect, faster-whisper, EasyOCR, OpenCLIP), plans grounded storyboards/timelines via your subscription-based AI CLI (`claude`, `codex`, or `agy` — no API key required), renders vertical videos with FFmpeg (plus optional Three.js 3D effects), and provides a human review & feedback loop.
+
+- **One-command setup**:
+  - Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File scripts\cai-dat.ps1`
+  - macOS (Terminal): `bash scripts/cai-dat.sh`
+- **Start / Stop**:
+  - Windows: `powershell -ExecutionPolicy Bypass -File scripts\chay.ps1` (`-Dung` to stop)
+  - macOS: `bash scripts/chay.sh` (`--dung` to stop)
+- **No brand data included**: Start with `samples/catalog-tmdt-mau.json` and `samples/brand-profile-mau.json` or upload your own catalog in **Settings**.
+- **License**: MIT (`LICENSE`), Copyright (c) 2026 thepbm95.

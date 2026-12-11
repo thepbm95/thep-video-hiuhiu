@@ -1,0 +1,12 @@
+{
+  "display_name": "Cửa hàng mẫu",
+  "branches": [
+    {
+      "name": "Kênh chính",
+      "address": "123 Đường Mẫu, Quận Trung Tâm"
+    }
+  ],
+  "hotline": "0912 345 678",
+  "invite": "Nhắn tin hoặc ghé gian hàng để được tư vấn nhé!",
+  "map_upload_id": null
+}
