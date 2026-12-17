@@ -108,6 +108,19 @@ VIAN_RENDER_SOURCE_AUDIO=mute
 VIAN_RENDER_ALLOW_SILENT=true
 ```
 
+### Cập nhật từ bản cũ (bản cắt ghép, tháng 12/2026)
+Bản này giúp AI và máy chọn điểm cắt hợp hơn. AI xem dải 4 khung của mỗi cảnh và đoạn "đang có động tác". Máy không kết thúc cảnh giữa động tác, dời cảnh ra khỏi đoạn tối ở đầu và cuối file, và không để chuyển cảnh âm thầm biến thành cắt thẳng. Các tính năng này bật sẵn.
+Nếu bạn đã cài bản cũ: tắt studio, cập nhật thư viện, giao diện và cơ sở dữ liệu (có `alembic upgrade head` tới `0011`):
+- Windows: `powershell -ExecutionPolicy Bypass -File scripts\build.ps1`
+- macOS: `bash scripts/cai-dat.sh --bo-qua-cai-phan-mem --bo-qua-kho-clip`
+
+Rồi đo lại kho clip cũ theo đúng thứ tự:
+```bash
+uv run python -m vian_studio.intelligence.rescan_library --only edge-dark
+uv run python -m vian_studio.intelligence.rescan_library --only cut-profile
+```
+Clip nhập mới được đo tự động.
+
 ---
 
 ## 5. Cấu trúc thư mục
