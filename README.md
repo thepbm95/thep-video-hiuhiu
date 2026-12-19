@@ -121,6 +121,11 @@ uv run python -m vian_studio.intelligence.rescan_library --only cut-profile
 ```
 Clip nhập mới được đo tự động.
 
+### Cập nhật nhỏ: hoà tan dài, bỏ hiệu ứng hơi nóng/khói
+Chuyển cảnh hoà tan (dissolve) giờ dài ~1 s (chồng tối đa 1/3 clip ngắn hơn trong hai clip; clip quá ngắn dùng chồng thường), AI chỉ đặt khi hai cảnh cùng tông. Hiệu ứng hơi nóng/khói (2D và 3D) đã bỏ: không còn đề xuất; bản nháp cũ còn hiệu ứng này vẫn dựng được, chỉ bỏ hiệu ứng và ghi cảnh báo. **Không cần migration**: tắt studio, cập nhật mã, mở lại.
+
+Thêm tài liệu và công cụ phụ (không nằm trong quy trình dựng): `docs/so-hieu-ung.md` (sổ hiệu ứng: nên dùng khi nào, tránh khi nào, trần mỗi video), `tools/hieu-ung-thu/` (script thử hiệu ứng, thử nghiệm, chưa vào studio) và `tools/catalog/` (lập catalog kho clip ra Excel).
+
 ---
 
 ## 5. Cấu trúc thư mục
@@ -132,8 +137,10 @@ Clip nhập mới được đo tự động.
 | `assets/fonts/` | Bộ 18 font tiếng Việt (SIL OFL 1.1) + cấu hình `font-packs.json` |
 | `samples/` | Mẫu JSON danh mục sản phẩm & hồ sơ thương hiệu trung tính để chạy thử |
 | `scripts/` | Script cài đặt/chạy/nối kho/sao lưu cho Windows (`.ps1`) và macOS (`.sh`), bộ quét riêng tư |
-| `docs/` | Tài liệu vận hành (`operations.md`), chuyển giao (`handoff.md`), quy tắc biên tập (`editorial-rules.md`) |
+| `docs/` | Tài liệu vận hành (`operations.md`), chuyển giao (`handoff.md`), quy tắc biên tập (`editorial-rules.md`), sổ hiệu ứng (`so-hieu-ung.md`) |
 | `tools/threejs/` | Bộ dựng hiệu ứng 3D không đầu (tùy chọn qua `VIAN_RENDER_THREEJS=true`) |
+| `tools/hieu-ung-thu/` | Script thử hiệu ứng mới (thử nghiệm, chưa vào studio); xem README trong thư mục |
+| `tools/catalog/` | Công cụ lập catalog kho clip (thông số, khung, lời nói, tiếng nền) ra Excel; xem README trong thư mục |
 | `tests/` | Bộ kiểm thử tự động (`pytest`, `vitest`) |
 
 ---

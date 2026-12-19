@@ -60,8 +60,11 @@ from vian_studio.planning.storyboard_follow import (
 # SHA-256 of render_timeline_prompt(fixed_request()) measured at the start of S5 (timeline-v18,
 # commit f3c8b69), before this task touched prompts.py. They must never change with this task:
 # a prompt without a storyboard stays byte for byte as it was.
-DEFAULT_PROMPT_SHA = "4df4779daddb519b63eb9b60bb35e3ffdc06ca821afc2ecdf4da57f5f1951d90"
-COMPACT_PROMPT_SHA = "e33175c890066887fe17d9600f3c0c1ce296849e81aebf20c5469d63d5603801"
+# Re-pinned (long dissolve, timeline-v20): the transition rule line says when a dissolve (now about
+# 1 s) fits, a few redundant words were cut to stay in the budget, and the steam field left the
+# rules.
+DEFAULT_PROMPT_SHA = "a2290aca1967dd6be4808d5551fb1c47bfdfc47d6241209f06f1e6d705973a3b"
+COMPACT_PROMPT_SHA = "e20be3c3b0e8e4abde8d66ed73803ed305d9cac223d54dbae30a76b89c40d808"
 
 
 def sha(text: str) -> str:
@@ -76,7 +79,7 @@ def test_a_prompt_without_a_storyboard_is_byte_for_byte_the_old_one() -> None:
 
 
 def test_the_prompt_version_was_bumped_with_the_nhip_rule() -> None:
-    assert TIMELINE_PROMPT_VERSION == "timeline-v19"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
 
 
 # ---- a storyboard in the prompt -----------------------------------------------------------------
