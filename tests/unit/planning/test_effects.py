@@ -272,6 +272,7 @@ def test_every_format_declares_only_known_effects() -> None:
         assert fmt.motions <= set(MOTIONS) - {"none"}, fmt.key
         assert fmt.layouts <= set(LAYOUTS) - {"single"}, fmt.key
         assert fmt.allowed_animations == fmt.text_animations | {"none"}
+        assert fmt.editor_animations == fmt.text_animations | {"none", "stack_ghost"}
         assert fmt.allowed_motions == fmt.motions | {"none"}
         assert fmt.allowed_layouts == fmt.layouts | {"single"}
         assert (fmt.max_panel_clips > 0) == bool(fmt.layouts), fmt.key

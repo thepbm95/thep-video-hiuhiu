@@ -83,7 +83,10 @@ def test_the_house_pack_is_baloo_2_extra_bold_with_be_vietnam_pro() -> None:
     assert house.headline.family == "baloo2" and dict(house.headline.axes) == {"weight": 800}
     assert house.secondary.family == "bevietnampro"
     # Bold is shipped for the house body text next to SemiBold.
-    assert [spec.file for spec in house.extras] == ["BeVietnamPro-Bold.ttf"]
+    assert [spec.file for spec in house.extras] == [
+        "BeVietnamPro-Bold.ttf",
+        "DancingScript-VF.ttf",  # chu-moi looks (food): the unmodified variable font
+    ]
     assert font_file("BeVietnamPro-Bold.ttf").is_file()
 
 

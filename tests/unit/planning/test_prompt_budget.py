@@ -7,12 +7,16 @@ prompt plus the keyframe listing that `ClaudeCliClient.complete_json` appends.
 """
 
 import uuid
-from pathlib import Path
+from dataclasses import replace
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
+import pytest
 from tests.helpers.planning import concept
 
-from vian_studio.planning.claude_client import image_listing
+from vian_studio.ai.claude_cli import final_user_prompt
+from vian_studio.config import Settings
+from vian_studio.planning.formats import FORMATS
 from vian_studio.planning.prompts import (
     ConceptRequest,
     IdeaRequest,
@@ -127,7 +131,7 @@ def _negative_feedback(shortlist: tuple[ShortlistScene, ...]) -> tuple[dict[str,
 def _recent_timelines(shortlist: tuple[ShortlistScene, ...]) -> tuple[dict[str, Any], ...]:
     in_shortlist = [scene.scene_id for scene in shortlist]
     items: list[dict[str, Any]] = []
-    for index in range(8):
+    for index in range(Settings.model_fields["planning_recent_timelines"].default):
         shared = in_shortlist[index * 3 : index * 3 + 7]
         library = [_id("library", index * 7 + n) for n in range(7)]
         items.append(
@@ -141,31 +145,37 @@ def _recent_timelines(shortlist: tuple[ShortlistScene, ...]) -> tuple[dict[str, 
     return tuple(items)
 
 
-def fixed_request() -> TimelineRequest:
+def fixed_request(video_format: str = "story") -> TimelineRequest:
+    """The request the studio really makes for `video_format`: the concept names the same format
+    as the request (the real flow puts the concept, format included, into the prompt's JSON)."""
     menu = _menu()
     shortlist = _shortlist(menu)
     return TimelineRequest(
         concept_id=_id("concept", 1),
-        concept=ConceptDraft.model_validate(concept("food_craving")),
+        concept=ConceptDraft.model_validate(concept("food_craving", format=video_format)),
         shortlist=shortlist,
         voiceover_allowed=False,
         menu=menu,
         negative_feedback=_negative_feedback(shortlist),
         images=tuple((scene.scene_id, scene.keyframe) for scene in shortlist[:KEYFRAMES]),
         recent_timelines=_recent_timelines(shortlist),
-        video_format="story",
+        video_format=video_format,
     )
 
 
+# What `ClaudeCliClient.complete_json` gives the keyframe copies: a fresh `vian-claude-xxxxxxxx`
+# folder (8 characters) in the user's temp folder. FIXED here (the test must not depend on the
+# machine): the Windows shape of the real path, 53 characters; each copy adds `\keyframe_NN.jpg`.
+# A longer user name or temp folder only lengthens the listing (22 characters per image per
+# 1 character of path), so this is a measure, not an upper bound.
+COPY_ROOT = PureWindowsPath("C:/Users/user/AppData/Local/Temp/vian-claude-a1b2c3d4")
+
+
 def _with_keyframes(prompt: str, images: tuple[tuple[str, Path], ...]) -> int:
-    """The user prompt plus the keyframe listing `complete_json` appends: the same header and
-    the same `image_listing` the client uses, with fixed copy paths."""
-    if not images:
-        return len(prompt)
-    copies = [Path("studio-claude-fixed") / f"keyframe_{n:02d}.jpg" for n in range(1, KEYFRAMES + 1)]
-    scenes = tuple(scene_id for scene_id, _ in images)
-    header = "\n\nẢnh keyframe (đọc bằng công cụ Read, theo số thứ tự):\n"
-    return len(prompt) + len(header) + len(image_listing(copies, scenes))
+    """The prompt the model really reads: `final_user_prompt`, the SAME function
+    `ClaudeCliClient.complete_json` uses, with the fixed copy paths."""
+    copies = [COPY_ROOT / f"keyframe_{n:02d}.jpg" for n in range(1, len(images) + 1)]
+    return len(final_user_prompt(prompt, copies, tuple(scene_id for scene_id, _ in images)))
 
 
 def whole_prompt_length(request: TimelineRequest, *, compact: bool = False) -> int:
@@ -243,14 +253,91 @@ def fixed_concept_request() -> ConceptRequest:
 # 38,121 after; compact 38,109); 38,130 is the measured length rounded up, +122 over the old
 # budget. The fixed request has no `nhip` in its scenes: each scene with an action adds
 # ~20-45 characters of data, which this budget does not cover.
+# WHAT THIS NUMBER IS: the budget of a TEST that keeps the prompt from swelling, measured on the
+# fixed request above. It is NOT a limit of the AI or of the client (the CLIs read the prompt from
+# stdin or a file; the 32k limit of Windows is the argument line only, which has its own guard).
+# At run time the only guard is settings.runtime_prompt_max_chars (default 120,000). The prompt
+# WITH the effect step has its own test budget, effect_prompt.TEST_BUDGET_CHARS_FX; the prompt
+# without it is exactly what it was (38,121).
 # Long dissolve (timeline-v20): the budget is NOT raised. The dissolve rule (about 1 s,
 # when it fits, at most 2-3) was added and redundant words cut: 38,123 after; compact 38,111.
-TIMELINE_PROMPT_BUDGET = 38_130
+# The ruler moved 38,130 -> 38,996: the measure changed (the real 53-character copy folder x 24
+# images and the concept naming its format, +866 at the least over the 42 cells), the words were
+# NOT widened.
+TIMELINE_PROMPT_BUDGET = 38_996
 
 
 def test_the_whole_timeline_prompt_stays_within_budget() -> None:
     length = whole_prompt_length(fixed_request())
     assert length <= TIMELINE_PROMPT_BUDGET, length
+
+
+def _request_with_looks(video_format: str, looks: int) -> TimelineRequest:
+    """`fixed_request` of the format with the effect step on and `looks` looks ready (0 = off).
+    Each look has the worst rule line (160 characters), as test_effect_block_compact makes them."""
+    request = fixed_request(video_format)
+    if not looks:
+        return request
+    from tests.unit.planning.test_effect_block_compact import input_with  # no import cycle
+
+    return replace(request, effect_prompt=input_with(looks)[0])
+
+
+@pytest.mark.parametrize("looks", [0, 1, 6])
+@pytest.mark.parametrize("compact", [False, True], ids=["normal", "compact"])
+@pytest.mark.parametrize("video_format", sorted(FORMATS))
+def test_the_budget_is_a_ceiling_for_every_format_answer_and_style_count(
+    video_format: str, compact: bool, looks: int
+) -> None:
+    """the ceiling is a RELATIVE guard against the prompt
+    swelling, measured on the prompt the model reads (text + keyframe listing, the same function
+    the client uses), for all 7 formats, normal and compact answer, with 0 / 1 / 6 text styles.
+    A cell over it is NOT cut and the ceiling is NOT raised: the test stays red until the
+    maintainers cut."""
+    request = _request_with_looks(video_format, looks)
+    assert request.concept.format == request.video_format == video_format
+    length = whole_prompt_length(request, compact=compact)
+    assert length <= TIMELINE_PROMPT_BUDGET, (video_format, compact, looks, length)
+
+
+def test_the_codex_client_adds_no_more_than_the_claude_client() -> None:
+    """The studio can run on Codex (settings.ai_provider = "codex", ai/factory.py:_build_codex;
+    called from planning/service.py:942, planning/suggest_3d.py:578,
+    intelligence/detector_terms.py:453): `CodexCliClient.complete_json` builds its prompt with the
+    same `final_user_prompt` and its own, not longer, header: the Claude measure covers it.
+    Agy (ai/agy_cli.py:494) builds its prompt file in another shape (the system text and the
+    contact sheets, `agy_contact_sheet` on by default): not covered by this measure."""
+    from vian_studio.ai.codex_cli import CODEX_IMAGE_LISTING_HEADER
+
+    request = fixed_request()
+    copies = [COPY_ROOT / f"keyframe_{n:02d}.jpg" for n in range(1, KEYFRAMES + 1)]
+    scenes = tuple(scene_id for scene_id, _ in request.images)
+    prompt = render_timeline_prompt(request)
+    codex = final_user_prompt(prompt, copies, scenes, header=CODEX_IMAGE_LISTING_HEADER)
+    assert len(codex) <= len(final_user_prompt(prompt, copies, scenes))
+
+
+def test_the_budget_measure_is_the_clients_own_final_prompt() -> None:
+    """The listing of the 24 copies is part of the measure and it is the one the client builds:
+    a longer path makes the prompt longer (the old test, with a short fake path, did not see it)."""
+    request = fixed_request()
+    short = len(
+        final_user_prompt(
+            render_timeline_prompt(request),
+            [Path("v") / f"keyframe_{n:02d}.jpg" for n in range(1, KEYFRAMES + 1)],
+            tuple(scene_id for scene_id, _ in request.images),
+        )
+    )
+    assert whole_prompt_length(request) > short + 20 * KEYFRAMES
+
+
+def test_the_recent_timelines_sent_are_six_one_more_than_the_overlap_window() -> None:
+    """8 -> 6. The overlap rule compares the 5 latest (planning_overlap_window); the
+    sixth stays so the AI can avoid repeating an opening style one step further back."""
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.planning_recent_timelines == 6
+    assert settings.planning_overlap_window == 5
+    assert len(fixed_request().recent_timelines) == 6
 
 
 def test_the_compact_timeline_prompt_stays_within_budget_and_is_not_longer() -> None:

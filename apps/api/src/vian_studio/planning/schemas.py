@@ -55,6 +55,7 @@ from pydantic import (
 from vian_studio.brand.evidence import EvidenceDecision
 from vian_studio.domain.enums import EvidenceStatus, SourceOrigin
 from vian_studio.domain.menu_messages import MENU_MISSING_MESSAGE
+from vian_studio.industry import flow_allowed
 from vian_studio.intelligence.text import tokens
 from vian_studio.planning.claims import find_dish_mentions
 from vian_studio.planning.display_text import find_banned_words, technical_codes
@@ -67,6 +68,7 @@ from vian_studio.planning.effects import (
     MOTIONS,
     SOFT_TRANSITIONS,
     SPOTLIGHT_WINDOW_MS,
+    TEXT_ANIMATIONS,
     Layout,
     Look,
     Motion,
@@ -81,6 +83,7 @@ from vian_studio.planning.formats import (
     FONT_PACK_IDS,
     FORMAT_KEYS,
     LOOK_IDS,
+    MANUAL_ANIMATIONS,
     AccentId,
     EffectSlot,
     FontPackId,
@@ -262,6 +265,9 @@ class PlanningContext:
     video_format: str | None = None
     # Formats a concept may choose from ("Để AI chọn"); empty = any.
     format_candidates: tuple[str, ...] = ()
+    # The editor, the API and the renderer check stored timelines, which may use the hand-only
+    # effects (formats.MANUAL_ANIMATIONS). An AI answer never may: False = the AI's own rules.
+    manual_effects: bool = False
 
 
 def _context(info: ValidationInfo) -> PlanningContext | None:
@@ -391,6 +397,9 @@ _CLIP_DEFAULTS: dict[str, Any] = {
     "annotations": None,
     "transition_3d": None,
     "overlay_3d": None,
+    "video_in_text": None,
+    "seg_look": None,
+    "menu_card": None,
 }
 _PANEL_DEFAULTS: dict[str, Any] = {"label": None}
 _OVERLAY_DEFAULTS: dict[str, Any] = {
@@ -410,7 +419,12 @@ _ANNOTATION_DEFAULTS: dict[str, Any] = {
     "end_ms": None,
     "color": None,
 }
-_TIMELINE_DEFAULTS: dict[str, Any] = {"end_card": None, "font_pack": None, "checklist_at": None}
+_TIMELINE_DEFAULTS: dict[str, Any] = {
+    "end_card": None,
+    "font_pack": None,
+    "checklist_at": None,
+    "scene_effects": [],
+}
 
 
 def _compact(data: Any, defaults: Mapping[str, Any]) -> Any:
@@ -442,6 +456,15 @@ def _check_inside_scene(
         )
 
 
+class MenuCard(_Model):
+    """A card of the menu (K3, rendering/seg_menu.py) on one clip: the picture stops on this
+    clip's dish, the dish (with its plate) shrinks into a wide card with its VERIFIED name beside
+    it. `at_ms` (from the clip's start) is the moment it stops; left out, the renderer picks it.
+    Up to three clips of a video carry one, in time order. Code only: the planner is never asked."""
+
+    at_ms: int | None = Field(default=None, ge=0)
+
+
 class Placement(_Model):
     """Where something is drawn: its centre (0-1 of the frame width and height), its scale and its
     turn in degrees. Set by staff in the editor or by code, never asked of the LLM."""
@@ -450,6 +473,30 @@ class Placement(_Model):
     y: float = Field(ge=0.0, le=1.0)
     scale: float = Field(default=1.0, ge=PLACEMENT_MIN_SCALE, le=PLACEMENT_MAX_SCALE)
     rotation: float = Field(default=0.0, ge=-PLACEMENT_MAX_ROTATION, le=PLACEMENT_MAX_ROTATION)
+
+
+class SegLook(_Model):
+    """A cut-out text look on one clip (rendering/seg_looks.py): "sticker" (style 4: the picture
+    stops, the dish becomes a paper sticker with a label) or "behind" (style 5: the word sits
+    behind the dish). `text` is the label or the word, `sub` a note or a second line, `at_ms` and
+    `until_ms` (from the clip's start) the freeze moment and the end of the hold, or when the word
+    comes and goes; left out, the renderer picks them. Code only: the planner is never asked."""
+
+    kind: Literal["sticker", "behind"]
+    text: str = Field(min_length=1, max_length=24)
+    sub: str | None = Field(default=None, min_length=1, max_length=24)
+    at_ms: int | None = Field(default=None, ge=0)
+    until_ms: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.at_ms is not None and self.until_ms is not None and self.until_ms <= self.at_ms:
+            raise ValueError("until_ms must be greater than at_ms")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _dump(self, handler: SerializerFunctionWrapHandler) -> Any:
+        return {k: v for k, v in handler(self).items() if v is not None}
 
 
 class Focus(_Model):
@@ -587,6 +634,21 @@ class VideoClip(_Model):
     transition_3d: Transition3d | None = Field(default=None, json_schema_extra={"code_only": True})
     overlay_3d: Overlay3d | None = Field(default=None, json_schema_extra={"code_only": True})
 
+    # Code only (rendering/text_video_fill.py, style 3): the word (at most 10 characters, 2 words;
+    # the renderer checks that) the scene shows through, opening until the scene fills the frame.
+    # Not set: the clip is drawn as always.
+    video_in_text: str | None = Field(
+        default=None, min_length=1, max_length=10, json_schema_extra={"code_only": True}
+    )
+
+    # Code only (rendering/seg_looks.py, styles 4 and 5): a cut-out look. The studio draws it only
+    # with VIAN_SEG_ENABLED and the extra `seg`; otherwise the clip is drawn as always.
+    seg_look: SegLook | None = Field(default=None, json_schema_extra={"code_only": True})
+
+    # Code only (rendering/seg_menu.py, effect K3): this clip's dish becomes a card of the
+    # menu. Drawn only with VIAN_SEG_ENABLED and the extra `seg`; otherwise the video is as always.
+    menu_card: MenuCard | None = Field(default=None, json_schema_extra={"code_only": True})
+
     @field_validator("placements")
     @classmethod
     def _no_empty_placements(
@@ -693,6 +755,15 @@ class TextOverlay(_Model):
         default=None, json_schema_extra={"code_only": True}
     )
 
+    @field_validator("animation", mode="before")
+    @classmethod
+    def _known_animation(cls, value: Any) -> Any:
+        # pydantic would list every value of the type, hand-only ones included, in its message
+        if isinstance(value, str) and value not in TEXT_ANIMATIONS:
+            offered = [key for key in TEXT_ANIMATIONS if key not in MANUAL_ANIMATIONS]
+            raise ValueError(f"animation '{value}' is not a text animation; use one of {offered}")
+        return value
+
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.end_ms <= self.start_ms:
@@ -707,13 +778,93 @@ class TextOverlay(_Model):
                 raise ValueError(
                     f"highlight_text '{self.highlight_text}' is not part of the text '{self.text}'"
                 )
-        elif self.animation != "marker" and self.highlight_text is not None:
+        elif self.animation not in ("marker", "stack_ghost") and self.highlight_text is not None:
             raise ValueError("highlight_text is only used with animation 'highlight'")
         return self
 
     @model_serializer(mode="wrap")
     def _dump(self, handler: SerializerFunctionWrapHandler) -> Any:
         return _compact(handler(self), _OVERLAY_DEFAULTS)
+
+
+# ---------------------------------------------------------------------- scene effects (B5)
+
+MAX_SCENE_EFFECTS = 8  # the AI's list; planning/effect_review.py caps what is used (thresholds)
+SCENE_EFFECT_MAX_WORDS = 8  # phrases of one look (m8's block)
+# The marker on a schema property that only the planner's effect prompt shows
+# (planning/effect_prompt.py): `json_schema_for` hides it unless asked, so a prompt without the
+# effect handbook keeps the schema it always had.
+EFFECT_HANDBOOK_MARK = "effect_handbook"
+_SCENE_EFFECT_DEFAULTS: dict[str, Any] = {
+    "text": None,
+    "sub": None,
+    "words": [],
+    "names": [],
+    "image_ref": None,
+    "basis": None,
+}
+
+
+class SceneEffect(_Model):
+    """The planner's choice of ONE effect look for ONE scene, with the words it wrote (B5).
+
+    `look_id` is a row of the handbook (planning/look_spec.py); whether the look takes `text`,
+    `sub`, `words` or `image_ref` is the row's business, and the code only checks the words
+    (planning/effect_text_check.py): a look that fails any check is dropped to plain text with a
+    stable warning code, the words are never replaced by fixed ones. `names` lists the dish or
+    product names the words contain (each needs the approved catalogue and evidence in the scene);
+    `basis` is what in the scene facts the words hang on (an action or thing the facts list)."""
+
+    scene_id: str = Field(min_length=1, max_length=64)
+    look_id: str = Field(min_length=1, max_length=24)
+    # The descriptions are what the planner reads of each field: the prompt names the looks and
+    # their rules, not their parameters (the code holds the words to each look's limits).
+    text: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Chữ chính của kiểu, soạn từ điều cảnh cho thấy; bỏ trống nếu kiểu dùng words.",
+    )
+    sub: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=60,
+        description="Dòng phụ ngắn, chỉ cho kiểu có dòng phụ; có thể bỏ trống.",
+    )
+    words: list[str] = Field(
+        default_factory=list,
+        max_length=SCENE_EFFECT_MAX_WORDS,
+        description="Các cụm chữ ngắn, mỗi cụm một mục, chỉ cho kiểu nhiều cụm.",
+    )
+    names: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Tên món hoặc sản phẩm có trong chữ (cần có trong danh mục và cảnh thấy rõ).",
+    )
+    image_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Mã ảnh phụ đã xác minh, chỉ cho kiểu có ảnh phụ.",
+    )
+    basis: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=80,
+        description="Dữ kiện của cảnh mà chữ dựa vào (một hành động trong hanh_dong của cảnh).",
+    )
+
+    @field_validator("words", "names")
+    @classmethod
+    def _no_blank_item(cls, value: list[str]) -> list[str]:
+        cleaned = [" ".join(item.split()) for item in value]
+        if any(not item or len(item) > 60 for item in cleaned):
+            raise ValueError("a word or name must be 1-60 characters")
+        return cleaned
+
+    @model_serializer(mode="wrap")
+    def _dump(self, handler: SerializerFunctionWrapHandler) -> Any:
+        return _compact(handler(self), _SCENE_EFFECT_DEFAULTS)
 
 
 class Voiceover(_Model):
@@ -783,6 +934,13 @@ class Timeline(_Model):
     # None = the house font and the checklist's own corner.
     font_pack: FontPackId | None = Field(default=None, json_schema_extra={"code_only": True})
     checklist_at: Placement | None = Field(default=None, json_schema_extra={"code_only": True})
+    # The effect look chosen for each scene with the words the planner wrote (B5). Shown to the
+    # planner only when the effect handbook is in its prompt; [] = no look, as before.
+    scene_effects: list[SceneEffect] = Field(
+        default_factory=list,
+        max_length=MAX_SCENE_EFFECTS,
+        json_schema_extra={EFFECT_HANDBOOK_MARK: True},
+    )
 
     @property
     def scene_ids(self) -> list[str]:
@@ -1025,13 +1183,16 @@ def _text_problems(timeline: Timeline, fmt: VideoFormat) -> list[str]:
     return problems
 
 
-def _effect_problems(timeline: Timeline, fmt: VideoFormat) -> list[str]:
-    """Only the effects the format declares (planning/formats.py); defaults are always fine."""
+def _effect_problems(timeline: Timeline, fmt: VideoFormat, *, manual: bool = False) -> list[str]:
+    """Only the effects the format declares (planning/formats.py); defaults are always fine.
+    `manual`: a stored or hand-edited timeline, which may also use the hand-only animations; the
+    AI's answer never does, and its error messages never offer them."""
+    allowed = fmt.editor_animations if manual else fmt.allowed_animations
     problems = [
         f"text animation '{overlay.animation}' of '{overlay.text}' is not used in {fmt.key}; use "
         f"one of {sorted(fmt.allowed_animations)}"
         for overlay in timeline.tracks.text
-        if overlay.animation not in fmt.allowed_animations
+        if overlay.animation not in allowed
     ]
     for clip in timeline.tracks.video:
         if clip.motion not in fmt.allowed_motions:
@@ -1094,7 +1255,9 @@ class TimelineDraft(_Model):
                 for clip in self.timeline.tracks.video[:-1]
                 if clip.transition_out not in fmt.transitions
             ]
-            problems += _effect_problems(self.timeline, fmt)
+            problems += _effect_problems(
+                self.timeline, fmt, manual=ctx is not None and ctx.manual_effects
+            )
         problems += self._timing_problems()
         _raise(problems)
         return self
@@ -1582,6 +1745,11 @@ THREEJS_TRANSITIONS: tuple[str, ...] = ("shatter", "curl", "particles", "InkBlee
 THREEJS_OVERLAYS: tuple[str, ...] = ("logo3d", "carousel", "sparks2", "steam3")
 THREEJS_CODES: tuple[str, ...] = (*THREEJS_TRANSITIONS, *THREEJS_OVERLAYS)
 _THREEJS_BY_LOWER = {code.lower(): code for code in THREEJS_CODES}
+# What the AI may still PROPOSE: the hot steam is off (`Settings.render_steam`, no format offers
+# it), so `steam3` stays a code a saved draft can carry but is cut from every answer of the AI.
+THREEJS_OFF: tuple[str, ...] = ("steam3",)
+PROPOSED_THREEJS_CODES: tuple[str, ...] = tuple(c for c in THREEJS_CODES if c not in THREEJS_OFF)
+_PROPOSED_BY_LOWER = {code.lower(): code for code in PROPOSED_THREEJS_CODES}
 MAX_SHOT_SUGGESTIONS = 3
 SuggestionKind = Literal["threejs", "flow"]
 TrimNote = Annotated[str, Field(min_length=1, max_length=160)]
@@ -1702,7 +1870,9 @@ class StoryboardDraft(_Model):
         shots = data.get("shots")
         if isinstance(shots, list):
             cut = [
-                _cut_shot(index, item, fmt, notes) if isinstance(item, Mapping) else item
+                _cut_shot(index, item, fmt, notes, offered_only=ctx is not None)
+                if isinstance(item, Mapping)
+                else item
                 for index, item in enumerate(shots)
             ]
             _soften_strong_transitions(cut, fmt, notes)
@@ -1767,10 +1937,15 @@ class StoryboardDraft(_Model):
 
 
 def _cut_shot(
-    index: int, item: Mapping[str, Any], fmt: VideoFormat | None, notes: list[str]
+    index: int,
+    item: Mapping[str, Any],
+    fmt: VideoFormat | None,
+    notes: list[str],
+    *,
+    offered_only: bool = False,
 ) -> dict[str, Any]:
     shot = dict(item)
-    _cut_suggestions(index, shot, notes)
+    _cut_suggestions(index, shot, notes, offered_only=offered_only)
     for key, known, allowed in (
         ("look", LOOKS, fmt.looks if fmt is not None else None),
         ("effect", MOTIONS, fmt.motions if fmt is not None else None),
@@ -1791,17 +1966,26 @@ def _cut_shot(
     return shot
 
 
-def _cut_suggestions(index: int, shot: dict[str, Any], notes: list[str]) -> None:
+def _cut_suggestions(
+    index: int, shot: dict[str, Any], notes: list[str], *, offered_only: bool = False
+) -> None:
     """Drop a 3D suggestion whose code is not an approved one (a code in another case is read as
-    the approved one) and keep at most MAX_SHOT_SUGGESTIONS, writing both down."""
+    the approved one) and keep at most MAX_SHOT_SUGGESTIONS, writing both down. A code that is
+    off (`THREEJS_OFF`) is cut only from what the AI answers (`offered_only`, the planning
+    context is set): a stored board is read as it was saved, so a suggestion keeps the index the
+    web sends back to "Dùng" / "Bỏ qua"; the web hides the off code itself."""
+    codes = _PROPOSED_BY_LOWER if offered_only else _THREEJS_BY_LOWER
     items = shot.get("suggestions")
     if not isinstance(items, list):
         return
     kept: list[Any] = []
     for item in items:
+        if isinstance(item, Mapping) and item.get("kind") == "flow" and not flow_allowed():
+            notes.append(f"flow_off_general:shot_{index}")  # general plans no Flow scene
+            continue
         if isinstance(item, Mapping) and item.get("kind") == "threejs":
             value = item.get("value")
-            code = _THREEJS_BY_LOWER.get(value.lower()) if isinstance(value, str) else None
+            code = codes.get(value.lower()) if isinstance(value, str) else None
             if code is None:
                 notes.append(f"suggestion_unknown:shot_{index}:{_note_value(value)}")
                 continue
@@ -1864,6 +2048,10 @@ MAX_UNVERIFIED_DISHES = 10
 MAX_IDEA_SUGGESTIONS = 6
 IdeaDishName = Annotated[str, Field(min_length=1, max_length=120)]
 IdeaWarning = Annotated[str, Field(min_length=1, max_length=300)]
+# Said once when a general install drops the Flow scenes the model suggested (`code: text`).
+FLOW_OFF_GENERAL_WARNING = (
+    "flow_off_general: Bản chung chưa tạo cảnh bằng AI Flow, nên gợi ý tạo cảnh mới đã được bỏ."
+)
 
 
 class IdeaShot(_Model):
@@ -1914,15 +2102,23 @@ class IdeaDraft(_Model):
         if not isinstance(data, Mapping) or not isinstance(data.get("suggestions"), list):
             return data
         kept: list[Any] = []
+        warnings: list[Any] = []
         for item in data["suggestions"]:
+            if isinstance(item, Mapping) and item.get("kind") == "flow" and not flow_allowed():
+                warnings.append(FLOW_OFF_GENERAL_WARNING)  # general plans no Flow scene
+                continue
             if isinstance(item, Mapping) and item.get("kind") == "threejs":
                 value = item.get("value")
-                code = _THREEJS_BY_LOWER.get(value.lower()) if isinstance(value, str) else None
+                code = _PROPOSED_BY_LOWER.get(value.lower()) if isinstance(value, str) else None
                 if code is None:
                     continue
                 item = {**item, "value": code}
             kept.append(item)
-        return {**data, "suggestions": kept[:MAX_IDEA_SUGGESTIONS]}
+        out = {**data, "suggestions": kept[:MAX_IDEA_SUGGESTIONS]}
+        if warnings:
+            prior = data.get("warnings")
+            out["warnings"] = [*(prior if isinstance(prior, list) else []), warnings[0]]
+        return out
 
     @model_validator(mode="after")
     def _checked(self) -> Self:
@@ -1996,19 +2192,32 @@ class EditorialQcResult(_Model):
 # ---------------------------------------------------------------------- JSON schema
 
 
-def json_schema_for(model: type[BaseModel], *, hide_derived: bool = False) -> dict[str, Any]:
+def json_schema_for(
+    model: type[BaseModel],
+    *,
+    hide_derived: bool = False,
+    with_effects: bool = False,
+    industry: str | None = None,
+) -> dict[str, Any]:
     """The model's JSON schema with `$defs` inlined (structured-output friendly).
 
     Fields marked `code_only` are never shown. Fields marked `derived` (code computes them,
     planning/derive.py) are shown unless `hide_derived`, which also drops them from `required`;
-    the marker itself never reaches the schema."""
+    the marker itself never reaches the schema. Fields marked `effect_handbook` (`scene_effects`)
+    are shown only with `with_effects`. Where an industry plans no Flow scene
+    (`industry.flow_allowed`), the suggestion kind `flow` is not offered in an enum."""
+    no_flow = not flow_allowed(industry)
     schema = model.model_json_schema()
     defs: dict[str, Any] = schema.pop("$defs", {})
 
     def hidden(prop: Any) -> bool:
         if not isinstance(prop, dict):
             return False
-        return bool(prop.get("code_only")) or (hide_derived and bool(prop.get("derived")))
+        return (
+            bool(prop.get("code_only"))
+            or (hide_derived and bool(prop.get("derived")))
+            or (not with_effects and bool(prop.get(EFFECT_HANDBOOK_MARK)))
+        )
 
     def inline(node: Any) -> Any:
         if isinstance(node, dict):
@@ -2022,11 +2231,23 @@ def json_schema_for(model: type[BaseModel], *, hide_derived: bool = False) -> di
                 for key, value in node.items()
                 if not (key == "title" and isinstance(value, str))
             }
+            if no_flow and isinstance(out.get("enum"), list):
+                if "flow" in out["enum"] and "threejs" in out["enum"]:  # SuggestionKind
+                    out["enum"] = [value for value in out["enum"] if value != "flow"]
             if isinstance(out.get("properties"), dict):
+                animation = out["properties"].get("animation", {})
+                if "enum" in animation:
+                    animation["enum"] = [
+                        key for key in animation["enum"] if key not in MANUAL_ANIMATIONS
+                    ]
                 shown = {name: prop for name, prop in out["properties"].items() if not hidden(prop)}
                 out["properties"] = {
                     name: (
-                        {k: v for k, v in prop.items() if k != "derived"}
+                        {
+                            k: v
+                            for k, v in prop.items()
+                            if k not in ("derived", EFFECT_HANDBOOK_MARK)
+                        }
                         if isinstance(prop, dict)
                         else prop
                     )

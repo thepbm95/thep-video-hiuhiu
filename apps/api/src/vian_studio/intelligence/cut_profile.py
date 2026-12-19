@@ -41,7 +41,8 @@ those 40 scenes and still needs an eye on scenes it has not seen.
 Like `regions`, the stage runs after `source_index` in the same job (indexing.py), needs no ML
 extra and no flag, and never fails the job; `quet-lai-kho --only cut-profile` measures the
 scenes of the library that have no profile (or one of another `CUT_PROFILE_VERSION`, or one made
-before their regions existed).
+before their regions existed, or, for a general project, one measured on regions of another
+version: a changed word list moves the dish box the motion was measured on).
 """
 
 import colorsys
@@ -60,6 +61,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from vian_studio.config import Settings, resolve_under_data_root
+from vian_studio.industry import GENERAL_VERSION_SUFFIX, PEOPLE_REGION_KEYS, REGION_PROFILES
 from vian_studio.intelligence.eligibility import eligible_scene_clause
 from vian_studio.intelligence.regions_backfill import _format_seconds
 from vian_studio.intelligence.scene_motion import Frames, _luma, decode_window, shots
@@ -123,7 +125,7 @@ EDGE_FRAMES = 3  # the first / last 0.3 s
 MIN_HUE_SATURATION = 0.08  # a grey picture has no hue worth comparing
 
 # --- what is looked at
-DISH_LABELS = ("bowl", "plate", "pot", "wok")
+DISH_LABELS = REGION_PROFILES["food"].dish_labels
 REGION_PAD = 0.15  # the dish box grows by this share of its size on every side
 SHOT_CLOSE_MIN_AREA = 0.30  # share of the frame the biggest dish box covers: `can`
 SHOT_MEDIUM_MIN_AREA = 0.10  # ... `trung`; under it `toan`
@@ -177,11 +179,22 @@ def _smooth(series: Series) -> Series:
 # ---------------------------------------------------------------------- what is looked at
 
 
-def _boxes_of(regions: Mapping[str, Any] | None, labels: Sequence[str]) -> list[Box]:
+def _dish_labels_for(regions: Mapping[str, Any] | None) -> Sequence[str] | None:
+    version = str((regions or {}).get("version") or "")
+    if GENERAL_VERSION_SUFFIX in version:
+        return None
+    return DISH_LABELS
+
+
+def _boxes_of(regions: Mapping[str, Any] | None, labels: Sequence[str] | None) -> list[Box]:
     boxes: list[Box] = []
     for item in (regions or {}).get("boxes") or []:
         try:
-            if item["label"] not in labels:
+            label = item["label"]
+            if labels is None:
+                if label in PEOPLE_REGION_KEYS:
+                    continue
+            elif label not in labels:
                 continue
             x0, y0, x1, y1 = (float(v) for v in item["box"])
         except (KeyError, TypeError, ValueError):
@@ -197,7 +210,7 @@ def _area(box: Box) -> float:
 
 def dish_box(regions: Mapping[str, Any] | None) -> Box | None:
     """The biggest dish, pot or wok box of a scene's regions (fractions of the frame), or None."""
-    boxes = _boxes_of(regions, DISH_LABELS)
+    boxes = _boxes_of(regions, _dish_labels_for(regions))
     return max(boxes, key=_area) if boxes else None
 
 
@@ -216,7 +229,7 @@ def measuring_mask(regions: Mapping[str, Any] | None, height: int, width: int) -
     """Pixels where the subject's motion is measured: the union of every dish, pot or wok box of
     the scene (grown by REGION_PAD) and the wide middle of the frame (WIDE_REGION)."""
     mask = np.zeros((height, width), np.bool_)
-    for box in [WIDE_REGION, *_boxes_of(regions, DISH_LABELS)]:
+    for box in [WIDE_REGION, *_boxes_of(regions, _dish_labels_for(regions))]:
         pad_x, pad_y = (box[2] - box[0]) * REGION_PAD, (box[3] - box[1]) * REGION_PAD
         if box is WIDE_REGION:
             pad_x = pad_y = 0.0
@@ -575,6 +588,13 @@ def compute_cut_profile(
     size = shot_size(dish)
     if size is not None:
         profile["shot_size"] = size
+    # A general project's boxes depend on its word list: say which regions the dish box came from,
+    # so a profile measured on other regions is found stale (select_targets) and dropped when the
+    # regions are written again. Food regions carry no such version and its profile stays exactly
+    # as it was.
+    regions_version = regions.get("version") if regions else None
+    if isinstance(regions_version, str) and GENERAL_VERSION_SUFFIX in regions_version:
+        profile["regions_version"] = regions_version
     if motion.cuts:
         profile["inner_cuts_ms"] = [_ms(c) for c in motion.cuts]
     return profile
@@ -643,11 +663,25 @@ def select_targets(
             func.coalesce(func.json_extract(Scene.cut_profile, "$.with_regions"), 0) == 0,
             Scene.regions.is_not(None),
         )
+        # general: the profile was measured on regions of another version than the scene has now
+        # (a changed word list, or the industry changed); food profiles record none and are not
+        # selected by this
+        regions_now = func.json_extract(Scene.regions, "$.version")
+        measured_on = func.json_extract(Scene.cut_profile, "$.regions_version")
+        measured_on_other_regions = and_(
+            Scene.regions.is_not(None),
+            Scene.cut_profile.is_not(None),
+            or_(
+                and_(measured_on.is_(None), regions_now.like(f"%{GENERAL_VERSION_SUFFIX}+%")),
+                and_(measured_on.is_not(None), measured_on != regions_now),
+            ),
+        )
         conditions.append(
             or_(
                 Scene.cut_profile.is_(None),
                 func.json_extract(Scene.cut_profile, "$.version") != version,
                 measured_without_regions,
+                measured_on_other_regions,
             )
         )
     stmt = (

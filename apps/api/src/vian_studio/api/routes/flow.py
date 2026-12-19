@@ -40,15 +40,19 @@ from vian_studio.flow.spec import (
     COST_LABEL,
     FLOW_JOBS_KEY,
     OWNER_STEPS,
+    RETIRED_SITUATIONS,
     WARNINGS,
     FlowFrame,
     FlowJob,
     FlowSpecError,
+    FlowTemplateRetired,
     build_flow_job,
     job_data,
+    label_of,
     write_package,
 )
 from vian_studio.flow.templates import SITUATIONS
+from vian_studio.industry import flow_allowed
 from vian_studio.models import Concept, Scene, Script, Timeline
 from vian_studio.models.base import utcnow
 from vian_studio.planning.schemas import split_concept_data
@@ -60,6 +64,7 @@ router = APIRouter(tags=["flow"])
 
 OPEN_STATUSES = (ConceptStatus.PROPOSED, ConceptStatus.SHORTLISTED)
 SITUATION_KEYS = tuple(situation.key for situation in SITUATIONS)
+FLOW_OFF_GENERAL = "flow_off_general"  # the 409 code of every refused Flow creation
 
 
 # ---------------------------------------------------------------------------------- bodies
@@ -107,8 +112,8 @@ class FlowShotIn(BaseModel):
     @field_validator("situation")
     @classmethod
     def _known_situation(cls, value: str) -> str:
-        if value not in SITUATION_KEYS:
-            raise ValueError("Tình huống Flow này không có trong danh sách.")
+        if value not in SITUATION_KEYS and value not in RETIRED_SITUATIONS:
+            raise ValueError("Tình huống Flow này không có trong danh sách.")  # a retired key: 409
         return value
 
 
@@ -132,8 +137,8 @@ class TimelineFlowJobIn(BaseModel):
     @field_validator("situation")
     @classmethod
     def _known_situation(cls, value: str) -> str:
-        if value not in SITUATION_KEYS:
-            raise ValueError("Tình huống Flow này không có trong danh sách.")
+        if value not in SITUATION_KEYS and value not in RETIRED_SITUATIONS:
+            raise ValueError("Tình huống Flow này không có trong danh sách.")  # a retired key: 409
         return value
 
 
@@ -145,6 +150,18 @@ class FlowJobsOut(BaseModel):
 # ---------------------------------------------------------------------------------- helpers
 
 
+def refuse_flow_off(settings: Settings) -> None:
+    """General plans no Flow scene (industry.py `flow_allowed`): what MAKES Flow work (a package,
+    the import of its clip) is refused with 409 `flow_off_general`, wherever it is asked from;
+    reading and setting a package aside stay open."""
+    if not flow_allowed(settings.industry):
+        raise conflict(
+            FLOW_OFF_GENERAL,
+            "Bản chung chưa tạo cảnh bằng AI Flow: hãy bổ sung clip, dùng cảnh hoạt hoạ "
+            "hoặc sửa ý tưởng.",
+        )
+
+
 def stored_jobs(data: dict[str, Any] | None) -> list[FlowJob]:
     raw = split_concept_data(data)[1].get(FLOW_JOBS_KEY)
     jobs: list[FlowJob] = []
@@ -154,6 +171,20 @@ def stored_jobs(data: dict[str, Any] | None) -> list[FlowJob]:
         except ValidationError:
             continue
     return jobs
+
+
+def shown(jobs: list[FlowJob]) -> list[FlowJob]:
+    """The packages as staff see them: one made with a template that was taken away says so in its
+    label (what is stored is left as it was)."""
+    out: list[FlowJob] = []
+    for job in jobs:
+        label = label_of(job.situation, job.situation_label)
+        out.append(
+            job
+            if label == job.situation_label
+            else job.model_copy(update={"situation_label": label})
+        )
+    return out
 
 
 def _concept(session: Session, concept_id: uuid.UUID) -> Concept:
@@ -220,7 +251,7 @@ def flow_options() -> FlowOptionsOut:
 def list_flow_jobs(concept_id: uuid.UUID, factory: FactoryDep) -> FlowJobsOut:
     with factory() as session:
         concept = _concept(session, concept_id)
-        return FlowJobsOut(concept_id=concept_id, jobs=stored_jobs(concept.data))
+        return FlowJobsOut(concept_id=concept_id, jobs=shown(stored_jobs(concept.data)))
 
 
 def prepare_flow_job(
@@ -235,6 +266,7 @@ def prepare_flow_job(
     """Prepare the package of one missing shot of `concept`: check it may be made, write its
     folder, add the package, the `ai_suggestion` event and the audit record to `session`. The
     caller commits (and then keeps the folder) or rolls back and calls `remove_package`."""
+    refuse_flow_off(settings)
     if concept.status not in OPEN_STATUSES:
         raise conflict(
             "concept_not_open",
@@ -290,6 +322,8 @@ def prepare_flow_job(
             created_by=who.display_name,
             place=settings.flow_place,
         )
+    except FlowTemplateRetired as exc:
+        raise conflict("flow_template_retired", str(exc)) from exc
     except FlowSpecError as exc:
         raise conflict("flow_spec_refused", str(exc)) from exc
     return _store_package(
@@ -452,7 +486,7 @@ def list_timeline_flow_jobs(timeline_id: uuid.UUID, factory: FactoryDep) -> Flow
             raise not_found("bản nháp")
         concept = _concept(session, script.concept_id)
         jobs = [j for j in stored_jobs(concept.data) if j.timeline_id == timeline_id]
-        return FlowJobsOut(concept_id=concept.id, jobs=jobs)
+        return FlowJobsOut(concept_id=concept.id, jobs=shown(jobs))
 
 
 def prepare_timeline_flow_job(
@@ -467,6 +501,7 @@ def prepare_timeline_flow_job(
     """Prepare the package of a place in a script: its frames are the pictures of the scenes
     on both sides of the place. The caller commits (and keeps the folder) or rolls back and calls
     `remove_package`."""
+    refuse_flow_off(settings)
     timeline, script = _editable(session, timeline_id)
     clips = _clips_of(timeline)
     if not 1 <= body.insert_at <= len(clips) - 1:
@@ -518,6 +553,8 @@ def prepare_timeline_flow_job(
             timeline_id=timeline_id,
             insert_at=body.insert_at,
         )
+    except FlowTemplateRetired as exc:
+        raise conflict("flow_template_retired", str(exc)) from exc
     except FlowSpecError as exc:
         raise conflict("flow_spec_refused", str(exc)) from exc
     return _store_package(
@@ -584,6 +621,7 @@ async def import_flow_clip(
     (`Content-Type: video/mp4`...). The worker imports it as a NEW source clip: sound cut, marked
     "Cảnh do AI tạo" (never evidence of a dish), the package becomes `imported`, and the idea's
     library check runs again once the clip is indexed."""
+    refuse_flow_off(settings)
     with factory() as session:
         concept = _concept(session, concept_id)
         job = next((j for j in stored_jobs(concept.data) if j.id == job_id), None)
@@ -668,7 +706,7 @@ def cancel_flow_job(
             who, "flow.cancel", "concept", concept_id, {"job": str(job_id)}, session=session
         )
         session.commit()
-    return cancelled
+    return shown([cancelled])[0]
 
 
 def remove_package(data_root: Path, job: FlowJob) -> None:

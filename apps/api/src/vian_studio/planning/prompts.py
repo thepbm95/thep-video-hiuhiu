@@ -12,19 +12,21 @@ Bump a `*_PROMPT_VERSION` whenever the wording or the inputs change; it is store
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-from vian_studio.planning.effects import MAX_GLASS_TAGS, MAX_STEAMS, SOFT_TRANSITIONS
+from vian_studio.industry import adapt_prompt
+from vian_studio.planning.effect_prompt import EffectPromptInput, effect_block_plan, kept_look_ids
+from vian_studio.planning.effects import MAX_GLASS_TAGS, SOFT_TRANSITIONS
 from vian_studio.planning.formats import (
     ACCENT_IDS,
     AI_LOOK_IDS,
     DEFAULT_TEXT_POSITION,
     FONT_PACK_IDS,
-    FORMATS,
     VideoFormat,
+    all_formats,
     effective_position,
     get_format,
     resolve_format,
@@ -45,10 +47,20 @@ from vian_studio.planning.schemas import (
 from vian_studio.rendering.filtergraph import FOCUS_ZOOM_GAIN, FREEZE_PUSH_ZOOM, ZOOM_GAIN
 
 CONCEPT_PROMPT_VERSION = "concept-v8"
-TIMELINE_PROMPT_VERSION = "timeline-v20"
-STORYBOARD_PROMPT_VERSION = "storyboard-v3"
+TIMELINE_PROMPT_VERSION = "timeline-v21"
+# The version of a prompt that carries the effect step (decision 110, 126): the old sentences
+# are all in it (decision 89), the block is added.
+TIMELINE_EFFECT_PROMPT_VERSION = "timeline-v22"
+# Compared with the live 59927f9 (timeline-v20, storyboard-v3, editorial-qc-v2; review
+# zoom3 point 4): the timeline prompt changed (zoom / zoom_strong entry, steam and long dissolve,
+# budget cuts, the effect block) and is v21 (v22 with the effect step); the storyboard prompt
+# changed in every format (the allowed transitions are now listed with the zoom / zoom_strong
+# entry, the wording of the format rules) -> v4; the editorial QC prompt carries the format
+# rules and changed for top3, fast_montage (zoom pair) and slow_closeup (beat text without the
+# steam) -> v3. The idea prompts (concept-v8, idea-complete-v2) did not change in wording.
+STORYBOARD_PROMPT_VERSION = "storyboard-v4"
 IDEA_COMPLETE_PROMPT_VERSION = "idea-complete-v2"
-QC_PROMPT_VERSION = "editorial-qc-v2"
+QC_PROMPT_VERSION = "editorial-qc-v3"
 REPAIR_MAX_ANSWER_CHARS = 20_000
 
 UNTRUSTED_DATA_RULE = (
@@ -70,19 +82,32 @@ khi chữ hoặc lời trong clip (scene_text) cho thấy tên đó; nếu khôn
 "ảnh N = cảnh S" cho biết ảnh N thuộc cảnh S; không dùng công cụ khác.
 7. Trả lời bằng đúng một đối tượng JSON theo schema, không kèm markdown hay giải thích."""
 
+
+def system_prompt() -> str:
+    """The system prompt in the wording of the industry in force (vian_studio/industry.py)."""
+    return adapt_prompt(SYSTEM_PROMPT)
+
+
+# The format whose beat formula each pillar had before video formats existed.
+_FORMULA_FORMAT = {"food_craving": "story", "brand_story": "space"}
 FORMULA_TEXT = {
-    "food_craving": FORMATS["story"].beat_text,
-    "brand_story": FORMATS["space"].beat_text,
+    pillar: all_formats("food")[key].beat_text for pillar, key in _FORMULA_FORMAT.items()
 }
+
+
+def formula_text(pillar: str) -> str:
+    """The beat formula of `pillar` (KeyError for an unknown one), read now so it has the wording
+    of the industry in force."""
+    return all_formats()[_FORMULA_FORMAT[pillar]].beat_text
+
 
 EDITORIAL_RULES = f"""Quy tắc biên tập:
 - Thời lượng theo kiểu video (ở trên); tổng thời lượng clip lệch target_duration_ms tối đa \
 {DURATION_TOLERANCE_MS} ms.
 - Clip nối tiếp nhau từ 0 ms (timeline_in_ms của clip sau = điểm kết thúc clip trước); mỗi \
 scene_id dùng tối đa một lần; source_in_ms/source_out_ms nằm trong start_ms–end_ms của cảnh.
-- Độ dài shot, transition_out và vị trí chữ (position: top, middle hoặc bottom; null = mặc định \
-của kiểu) theo luật kiểu video ở trên; không cắt món quá nhanh so với luật đó. Cảnh có ocr_text \
-là cảnh có chữ in sẵn: đừng đặt chữ đè lên vùng đó.
+- Độ dài shot, transition_out và vị trí chữ (top, middle, bottom; null = mặc định) theo luật \
+kiểu video ở trên. Cảnh có ocr_text có chữ in sẵn: đừng đặt chữ đè lên vùng đó.
 - Không dùng quá 30% thời lượng từ cùng một source video nếu còn lựa chọn khác.
 - nhip (nếu có): dong = đoạn có động tác (ms từ đầu cảnh), co = cỡ cảnh; không đặt \
 source_out_ms bên trong một đoạn dong, trừ khi cảnh sau nối tiếp đúng động tác đó.
@@ -92,8 +117,7 @@ source_out_ms bên trong một đoạn dong, trừ khi cảnh sau nối tiếp �
 - Voice-over không mặc định: chỉ khi hình + chữ chưa đủ; tối đa {MAX_VOICEOVER_LINES} câu, \
 max_duration_ms ≤ {MAX_VOICEOVER_MS} và ≤ 30% thời lượng; ưu tiên câu mở hoặc câu kết; không đọc \
 lại chữ trên màn hình. Khi tắt: enabled=false, script=null, start_ms=null.
-- hashtags: mỗi hashtag là MỘT từ viết liền, KHÔNG có ký tự "#" và không có khoảng trắng \
-(ví dụ "comviet", không phải "#comviet").
+- hashtags: mỗi hashtag là MỘT từ viết liền, KHÔNG có ký tự "#" và không có khoảng trắng.
 - Tên món xuất hiện ở hook/text/caption/voice-over phải có claim kind=dish_name trích dẫn \
 scene_text của cảnh chứa tên đó; scene_text trong claim dish_name phải là scene_id của một clip \
 hoặc ô (panel) đã dùng trong tracks.video của chính timeline này (không trích cảnh chỉ nằm trong \
@@ -125,7 +149,8 @@ TRANSITION_TEXT = {
     "dissolve": "dissolve (mờ chồng)",
     "fade_black": "fade_black (tối dần rồi sáng)",
     "slide": "slide (trượt ngang)",
-    "zoom": "zoom (phóng vào)",
+    "zoom": "zoom (nhẹ: êm giữa hai cảnh cùng món hoặc tiến lại gần)",
+    "zoom_strong": "zoom_strong (mạnh: lộ món chính hoặc nhịp gấp)",
     "slide_right": "slide_right (trượt sang phải)",
     "slide_up": "slide_up (trượt lên)",
     "slide_down": "slide_down (trượt xuống)",
@@ -161,6 +186,26 @@ TRANSITION_TEXT = {
     "lens_warp": "lens_warp (hình phồng méo rồi bung sang cảnh sau; dùng khi đổi góc)",
     "split_curtain": "split_curtain (rèm giữa khung tách đôi để lộ cảnh sau; dùng khi mở màn)",
 }
+# `zoom` and `zoom_strong` are told in ONE entry wherever both are allowed (the list's names are
+# sorted, so they are neighbours): the one entry names both codes, so a reader of the regex
+# `name \(` finds each. The prompt ceiling (TIMELINE_PROMPT_BUDGET, every format) has no room
+# for two.
+ZOOM_PAIR_TEXT = "zoom (êm cùng món, tiến gần)/zoom_strong (lộ món chính, nhịp gấp)"
+
+
+def transition_list_text(names: Iterable[str]) -> str:
+    """The transitions in the order given, each with what it does; `zoom` and `zoom_strong` are
+    one entry (`ZOOM_PAIR_TEXT`) when both are in the list."""
+    listed = list(names)
+    both = "zoom" in listed and "zoom_strong" in listed
+    parts = []
+    for name in listed:
+        if both and name == "zoom_strong":
+            continue
+        parts.append(ZOOM_PAIR_TEXT if both and name == "zoom" else TRANSITION_TEXT[name])
+    return ", ".join(parts)
+
+
 POSITION_TEXT = {"top": "phía trên", "middle": "giữa khung", "bottom": "phía dưới"}
 ANIMATION_TEXT = {
     "pop": "pop (bật lên)",
@@ -184,11 +229,10 @@ ANIMATION_TEXT = {
     ),
 }
 STICKER_TEXT = (
-    "sticker (hình nhỏ bật lên ở góc cảnh rồi biến mất: yum thèm ăn, drool chảy nước miếng, "
-    "fire nóng hổi, heart thích, sparkle lấp lánh, wow bất ngờ, ok chuẩn, star_eyes mê; "
+    "sticker (hình nhỏ bật lên ở góc cảnh rồi biến mất: yum, drool, fire, heart, sparkle, wow, "
+    "ok, star_eyes; "
     "tối đa 2 lần mỗi video, cách nhau ít nhất 8 giây, đặt ở cảnh món đáng nhớ)"
 )
-STEAM_TEXT = "steam (hơi nóng bốc lên trên món; dùng khi món vừa nấu xong; không dùng cảnh nguội)"
 GLASS_TAG_TEXT = (
     "glass_tag (nhãn tên món trên kính mờ; dùng khi giới thiệu món; "
     "không dùng nếu món chưa xác minh)"
@@ -262,27 +306,26 @@ LAYOUT_TEXT = {
 }
 EFFECT_RULES = (
     "Hiệu ứng (animation của chữ; motion, look, focus, layout, panels, label của clip; "
-    "transition_out; end_card) phục vụ tâm trạng của kịch bản và mắt người xem, không phải để "
-    "phô cho đủ bộ: video phải nhìn rõ là có hiệu ứng, nhưng cả video là MỘT phong cách thống "
-    "nhất, không phải buổi trình diễn mọi hiệu ứng. Hiệu ứng không đổi thời lượng.\n"
-    "Chọn theo tâm trạng và nội dung, chỉ trong giá trị kiểu video cho phép (danh sách ngay "
-    "dưới phần luật này; chuyển cảnh mạnh tối đa hai lần mỗi video, xem Tiết chế):\n"
+    "transition_out; end_card) phục vụ tâm trạng của kịch bản và mắt người xem: video phải nhìn "
+    "rõ là có hiệu ứng, nhưng cả video là MỘT phong cách thống nhất, không phải buổi trình diễn "
+    "mọi hiệu ứng. Hiệu ứng không đổi thời lượng.\n"
+    "Chọn theo tâm trạng và nội dung, chỉ trong giá trị kiểu video cho phép (danh sách dưới):\n"
     "- Êm, chậm, gợi thèm: chuyển cảnh mờ (dissolve, fade_black, fade_white, blur, circle_open) "
-    "hoặc light_leak; pan_left, pan_right, pan_up, pan_down cho cảnh rộng (không gian quán, bàn "
-    "tiệc dài) hoặc swing cho món đẹp và chậm; rack_focus; chữ wave; look warm, "
+    "hoặc light_leak; pan_left, pan_right, pan_up, pan_down cho cảnh rộng hoặc swing; "
+    "rack_focus; chữ wave; look warm, "
     "warm_bloom hoặc fade_in_color.\n"
     "- Nhanh, vui, dồn dập: chuyển cảnh trượt, quét (slide, slide_right, slide_up, slide_down, "
-    "wipe_left, wipe_right), radial, pixelize, hoặc whip, flash_hit, spin, zoom_through (đều là "
-    "chuyển cảnh mạnh); shake cho cú chạm mạnh, lúc đổ vào chảo nóng hoặc chữ nhấn của hook; "
+    "wipe_left, wipe_right), radial, pixelize, hoặc whip, flash_hit, spin, zoom_through; "
+    "shake cho cú chạm mạnh hoặc chữ nhấn của hook; "
     "speed_ramp, boomerang, shutter; chữ bounce, slide_in, shake_text (câu chốt mạnh); "
     "chữ slam cho hook và câu ngắn; look vivid.\n"
     "- Khoe món hoàn chỉnh: look bw_reveal hoặc warm_bloom, chuyển cảnh circle_open, spotlight "
-    "hoặc zoom_in, push_in hướng vào món bằng focus; shutter; glass_tag cho món đã xác minh; "
+    "hoặc zoom_in, push_in hướng vào món bằng focus; shutter; glass_tag; "
     "letterbox ở clip mở đầu.\n"
     "- Chuyển phân đoạn: split_curtain, cube_flip, lens_warp.\n"
     "- So sánh hai thứ (trước/sau, sống/chín): side2. Danh sách, các bước, đếm số: chữ karaoke, "
-    "layout grid4. pip để khoe một chi tiết trong khi hành động chính vẫn chạy (món ăn trong "
-    "lúc người nấu làm). polaroid gom 2–3 món hoặc khoảnh khắc đã xong vào một nhịp, hợp nhất "
+    "layout grid4. pip để khoe một chi tiết trong khi hành động chính vẫn chạy. "
+    "polaroid gom 2–3 món hoặc khoảnh khắc đã xong vào một nhịp, hợp nhất "
     "ở gần cuối video.\n"
     "Tiết chế, mỗi luật một lần:\n"
     "- Đa số mối nối là cắt thẳng (cut); chuyển cảnh mềm chỉ ở chỗ cảnh, địa điểm hoặc bước làm "
@@ -296,14 +339,13 @@ EFFECT_RULES = (
     "quá ba chữ liên tiếp; highlight chỉ khi có từ thật sự đáng nhấn; color_shift, karaoke chỉ "
     "cho câu tối đa 14 từ.\n"
     "- motion cho khoảng một phần ba số clip một ô (layout single), ưu tiên cận món và khoảnh "
-    "khắc đẹp nhất; warm hoặc vivid cho cận cảnh món, không đặt cho mọi clip; none luôn hợp "
-    "lệ và thường là lựa chọn đúng cho phần còn lại.\n"
+    "khắc đẹp nhất; warm hoặc vivid chỉ cho cận cảnh món, không phải mọi clip; none luôn hợp "
+    "lệ, thường đúng cho phần còn lại.\n"
     "- Hiệu ứng lớn (clip nhiều ô, shake, bw_reveal, speed_ramp, boomerang, shutter): tối đa một "
     "cái trong mỗi 5 giây; polaroid và bw_reveal mỗi video một lần, bw_reveal chỉ để khoe món "
     "hoàn chỉnh; speed_ramp, boomerang, shutter mỗi kiểu một lần; shake tối đa hai lần; "
     "spotlight tối đa một lần mỗi 10 giây.\n"
-    "- marker tối đa 2 lần và chỉ cho tên món hoặc câu chốt; punch chỉ cho hook; freeze_push "
-    "tối đa một lần, cho cảnh món hoàn chỉnh.\n"
+    "- marker tối đa 2 lần; freeze_push tối đa một lần.\n"
     "- focus {x, y} (0–1) chọn điểm mà zoom_in, zoom_out, push_in hướng tới và tâm vùng sáng của "
     "spotlight; null = giữa khung; chỉ đặt khi món rõ ràng lệch khỏi giữa khung; không dùng với "
     "pan, swing, shake.\n"
@@ -312,8 +354,7 @@ EFFECT_RULES = (
     "shortlist, chưa dùng ở clip hay panel nào khác, và source_out_ms - source_in_ms của panel "
     "đúng bằng độ dài clip; ô đầu là cảnh của chính clip. label là chữ ngắn (tối đa 40 ký tự) "
     "hiện trong ô: chỉ gọi tên món khi có claim dish_name trích scene_text của chính cảnh trong "
-    "ô đó. label chỉ dùng cho layout split2/split3; grid4, side2, pip và polaroid không dùng "
-    "label. Khi có label, đừng đặt chữ khác ở top cùng lúc. Trong lúc một clip nhiều ô "
+    "ô đó. Khi có label, đừng đặt chữ khác ở top cùng lúc. Trong lúc một clip nhiều ô "
     "(split2/split3/grid4/side2/pip/polaroid) đang chiếu, đừng đặt chữ hook hoặc cta: đặt cta ở "
     "clip kế tiếp hoặc để thẻ kết thúc lo lời mời.\n"
     "Khi hình chuyển sang món kèm, đồ chấm hoặc nguyên liệu mới (miến, rau, mắm, nước chấm...) thì "
@@ -396,7 +437,7 @@ def format_rules_text(
         "- Thời lượng mục tiêu 15–35 giây." if fmt.legacy else duration,
         f"- Với độ dài shot và thời lượng đó, tracks.video cần khoảng {low}–{high} clip.",
         "- transition_out chỉ dùng: "
-        + ", ".join(TRANSITION_TEXT[name] for name in sorted(fmt.transitions))
+        + transition_list_text(sorted(fmt.transitions))
         + "; clip cuối dùng cut.",
     ]
     if fmt.role_clips:
@@ -454,9 +495,6 @@ def effects_text(fmt: VideoFormat) -> str:
         else "- layout của clip: chỉ single (kiểu này không dùng nhiều ô)."
     )
     sticker_line = [f"- {STICKER_TEXT}."] if fmt.stickers else []
-    steam_line = (
-        [f"- true/false của clip, tối đa {MAX_STEAMS} clip: {STEAM_TEXT}."] if fmt.steam else []
-    )
     glass_line = (
         [
             f"- true/false của clip, tối đa {MAX_GLASS_TAGS} clip: {GLASS_TAG_TEXT}; chỉ bật khi "
@@ -480,7 +518,6 @@ def effects_text(fmt: VideoFormat) -> str:
             + ".",
             layout_line,
             *sticker_line,
-            *steam_line,
             *glass_line,
             f"- end_card mặc định của kiểu này: {'true' if fmt.end_card_default else 'false'}.",
         ]
@@ -501,7 +538,7 @@ def _pillar_text(
 ) -> str:
     fmt = resolve_format(video_format, pillar)
     if fmt is None:
-        return FORMULA_TEXT.get(pillar, "")
+        return formula_text(pillar) if pillar in _FORMULA_FORMAT else ""
     return format_rules_text(fmt, drafting=drafting, has_animated=has_animated)
 
 
@@ -593,8 +630,14 @@ class ShortlistScene:
     has_heavy_text: bool = False
     # Minimum clip duration (ms) for an origin='animated' scene; None for normal footage.
     animated_min_ms: int | None = None
+    # What was measured on the scene that an effect look needs to be chosen (B5): the actions the
+    # data lists, whether a main box was found, the room round it... Filled only when the effect
+    # handbook is on (`TimelineRequest.effect_prompt`); `to_prompt` leaves it out while None.
+    effect_facts: Mapping[str, Any] | None = None
 
-    def to_prompt(self, *, pace: bool = True) -> dict[str, Any]:
+    def to_prompt(
+        self, *, pace: bool = True, facts: bool = False, looks: Collection[str] | None = None
+    ) -> dict[str, Any]:
         # The duration is end_ms - start_ms. A field at its default is left out: an absent
         # recent_uses/planned_uses is 0, an absent previously_rejected is false, an absent
         # owner_notes means no note (the timeline prompt's rule says so).
@@ -624,6 +667,17 @@ class ShortlistScene:
             data["animated_min_ms"] = self.animated_min_ms
         if pace and self.nhip is not None:
             data["nhip"] = self.nhip
+        if facts and self.effect_facts:  # only with the effect step on (render_timeline)
+            shown = dict(self.effect_facts)
+            if looks is not None and "kha_thi" in shown:  # only the looks that are in the prompt
+                kept = [look for look in shown["kha_thi"] if look in looks]
+                shown = (
+                    {**shown, "kha_thi": kept}
+                    if kept
+                    else {k: v for k, v in shown.items() if k != "kha_thi"}
+                )
+            if shown:
+                data["dk_hieu_ung"] = shown
         return data
 
 
@@ -680,6 +734,9 @@ class TimelineRequest:
     # compact scene verdicts, text edits, notes at a second and the duration to keep
     # (SCENE_REVIEW_RULE). None = no batch, and the prompt is the one without any.
     scene_review: Mapping[str, Any] | None = None
+    # The effect step (planning/effect_prompt.py, B5): None = the prompt without it, as it always
+    # was. Set only when an effect handbook file is configured.
+    effect_prompt: EffectPromptInput | None = None
 
 
 @dataclass(frozen=True)
@@ -748,8 +805,8 @@ OWNER_FEEDBACK_RULE = (
 )
 REVISION_WISH_RULE = (
     "Trong negative_feedback, mục kind=revision_requested là ghi chú chủ/nhân viên gõ khi bấm "
-    "“Yêu cầu sửa” một video: đó là MONG MUỐN của chủ (ví dụ “khi quay sang miến, mắm tôm thì có "
-    "chữ”), hãy áp dụng mong muốn đó cho kịch bản mới khi hợp; cảnh của video đó KHÔNG bị chê."
+    "“Yêu cầu sửa” một video: đó là MONG MUỐN của chủ, hãy áp dụng mong muốn đó cho kịch bản "
+    "mới khi hợp; cảnh của video đó KHÔNG bị chê."
 )
 REVISION_RULE = (
     "Đây là bản SỬA của một video (khối revision_request): giữ ý tưởng, nhịp và các cảnh, chữ, "
@@ -987,7 +1044,7 @@ def render_concept_prompt(request: ConceptRequest) -> str:
     formula = (
         "Luật beat: theo kiểu video mà concept chọn trong format_options (trường beats)."
         if request.format_options
-        else FORMULA_TEXT[request.pillar]
+        else formula_text(request.pillar)
     )
     parts = [
         f"Nhiệm vụ: đề xuất {request.count} concept video cho trụ cột '{request.pillar}'.",
@@ -1039,12 +1096,33 @@ def render_concept_prompt(request: ConceptRequest) -> str:
                 ],
             ),
         ]
-    return "\n\n".join(parts)
+    return adapt_prompt("\n\n".join(parts))
+
+
+class TimelinePrompt(NamedTuple):
+    """The timeline prompt, whether the effect step is in it, and the board codes of the step
+    (`effect_block_shrunk`, `effect_block_dropped`)."""
+
+    text: str
+    effects_on: bool
+    warnings: tuple[str, ...] = ()
 
 
 def render_timeline_prompt(request: TimelineRequest, *, compact: bool = False) -> str:
-    """The timeline prompt. `compact`: the planner writes the compact answer (beats are role,
-    clips, description; code fills the rest, planning/derive.py), so the prompt says so."""
+    """The timeline prompt (`render_timeline` also says whether the effect step is in it)."""
+    return render_timeline(request, compact=compact).text
+
+
+def render_timeline(request: TimelineRequest, *, compact: bool = False) -> TimelinePrompt:
+    """The timeline prompt, whether the effect step is in it and the board codes of the step.
+
+    With a handbook the step is ALWAYS in (the compact block and the scene facts; every old
+    sentence stays): the length of the prompt is no reason to leave it out (38,130 is the budget of
+    a test, not a limit of the AI). Only the wide guard `runtime_prompt_max_chars` can shrink it to
+    "ids" or drop it, and then the code says so (planning/effect_prompt.py). The caller must open
+    `scene_effects` in the answer schema and mark the version only when the step is in (one answer
+    for the three). `compact`: the planner writes the compact answer (beats are role, clips,
+    description; code fills the rest, planning/derive.py), so the prompt says so."""
     concept = request.concept
     task = (
         "Nhiệm vụ: viết kịch bản và timeline JSON cho concept đã chọn, chỉ từ shortlist đã khóa. "
@@ -1057,6 +1135,7 @@ def render_timeline_prompt(request: TimelineRequest, *, compact: bool = False) -
         )
     )
     has_animated = any(scene.animated_min_ms is not None for scene in request.shortlist)
+    shortlist_block = data_block("shortlist", [scene.to_prompt() for scene in request.shortlist])
     parts = [
         task,
         _pillar_text(
@@ -1073,8 +1152,8 @@ def render_timeline_prompt(request: TimelineRequest, *, compact: bool = False) -
         "Cảnh có previously_rejected=true nằm trong video đã bị từ chối: chỉ dùng nếu khác hẳn "
         "cách dùng cũ. recent_uses cao nghĩa là cảnh đã dựng nhiều gần đây; planned_uses là số "
         "kịch bản gần đây (chưa dựng) đã dùng cảnh: ưu tiên cảnh có hai số này thấp.",
-        "Trường vắng mặt trong shortlist là giá trị mặc định: hai số trên bằng 0, "
-        "previously_rejected là không, owner_notes không có ghi chú.",
+        "Trường vắng mặt trong shortlist là mặc định: hai số trên = 0, "
+        "previously_rejected = không, owner_notes trống.",
         recent_timelines_rule(request.overlap_window, request.overlap_max),
         OWNER_FEEDBACK_RULE,
         REVISION_WISH_RULE,
@@ -1085,7 +1164,7 @@ def render_timeline_prompt(request: TimelineRequest, *, compact: bool = False) -
             "concept",
             {"concept_id": request.concept_id, **concept.model_dump(mode="json")},
         ),
-        data_block("shortlist", [scene.to_prompt() for scene in request.shortlist]),
+        shortlist_block,
         data_block(
             "evidence",
             {
@@ -1104,10 +1183,30 @@ def render_timeline_prompt(request: TimelineRequest, *, compact: bool = False) -
     ]
     if request.images:
         parts.append(
-            "Ảnh ở cuối prompt: “ảnh N = cảnh S”, lưới 2x2 của 4 thời điểm đều trong cảnh, đọc "
+            "Mỗi ảnh ở cuối prompt là lưới 2x2 của 4 thời điểm đều trong cảnh, đọc "
             "trái→phải rồi trên→dưới (số 1–4 ở góc ô)."
         )
-    return "\n\n".join(parts)
+    if request.effect_prompt is None:
+        return TimelinePrompt(adapt_prompt("\n\n".join(parts)), False)
+    # The effect block goes right after the effect rules, with the facts of the scenes it needs.
+    # Every old sentence stays (decision 89, 126). Everything is counted at its real length (the
+    # keyframe listing with its real paths) against the wide guard, not the budget of the test.
+    effects = _effects_block(concept.pillar, request.video_format or concept.format)
+    on = list(parts)
+    offered = kept_look_ids(request.effect_prompt)
+    on[on.index(shortlist_block)] = data_block(
+        "shortlist", [scene.to_prompt(facts=True, looks=offered) for scene in request.shortlist]
+    )
+    plan = effect_block_plan(
+        request.effect_prompt,
+        prompt_chars=len(adapt_prompt("\n\n".join(on))),
+        scene_ids=[scene_id for scene_id, _ in request.images],
+    )
+    if not plan.blocks:  # nothing of the step: the prompt is the old one, whole
+        return TimelinePrompt(adapt_prompt("\n\n".join(parts)), False, plan.warnings)
+    at = 3 + len(effects)
+    on[at:at] = plan.blocks
+    return TimelinePrompt(adapt_prompt("\n\n".join(on)), True, plan.warnings)
 
 
 def storyboard_allow_text(fmt: VideoFormat | None) -> str:
@@ -1117,6 +1216,11 @@ def storyboard_allow_text(fmt: VideoFormat | None) -> str:
     def listed(words: dict[str, str], allowed: frozenset[str] | None) -> str:
         return ", ".join(text for name, text in words.items() if allowed is None or name in allowed)
 
+    def transitions_listed(allowed: frozenset[str] | None) -> str:
+        return transition_list_text(
+            name for name in TRANSITION_TEXT if allowed is None or name in allowed
+        )
+
     return "\n".join(
         [
             "Giá trị cho phép của mỗi cảnh (ngoài danh sách thì để none/cut):",
@@ -1125,7 +1229,7 @@ def storyboard_allow_text(fmt: VideoFormat | None) -> str:
             + listed(MOTION_TEXT, fmt.motions if fmt else None)
             + ".",
             "- chuyển cảnh (sang cảnh sau) chỉ dùng: "
-            + listed(TRANSITION_TEXT, fmt.transitions if fmt else None)
+            + transitions_listed(fmt.transitions if fmt else None)
             + ".",
         ]
     )
@@ -1196,7 +1300,7 @@ def render_storyboard_prompt(request: StoryboardRequest) -> str:
             "trái sang phải rồi trên xuống dưới (số 1–4 ở góc ô). keyframe_n của một cảnh là số N "
             "của đúng ảnh ấy; cảnh không có ảnh thì bỏ keyframe_n."
         )
-    return "\n\n".join(part for part in parts if part)
+    return adapt_prompt("\n\n".join(part for part in parts if part))
 
 
 def render_idea_complete_prompt(request: IdeaRequest) -> str:
@@ -1246,7 +1350,7 @@ def render_idea_complete_prompt(request: IdeaRequest) -> str:
             ],
         ),
     ]
-    return "\n\n".join(parts)
+    return adapt_prompt("\n\n".join(parts))
 
 
 def render_qc_prompt(request: EditorialQcRequest) -> str:
@@ -1267,7 +1371,7 @@ def render_qc_prompt(request: EditorialQcRequest) -> str:
         parts.append(
             "Ảnh storyboard của bản dựng được liệt kê ở cuối prompt theo thứ tự thời gian."
         )
-    return "\n\n".join(parts)
+    return adapt_prompt("\n\n".join(parts))
 
 
 BEAT_SCENES_RULE = (
@@ -1303,12 +1407,17 @@ def render_repair_prompt(
             "đặt human_review=true."
         )
     # The timeline prompt is at its size budget (test_prompt_budget), so the beat rule lives here.
-    return "\n\n".join(
-        [
-            original,
-            "Câu trả lời trước của bạn bị hệ thống kiểm tra từ chối. Sửa đúng các lỗi trong khối "
-            "errors và trả lại TOÀN BỘ đối tượng JSON hợp lệ. " + advice + " " + BEAT_SCENES_RULE,
-            data_block("previous_answer", answer[:REPAIR_MAX_ANSWER_CHARS]),
-            data_block("errors", errors),
-        ]
+    return adapt_prompt(
+        "\n\n".join(
+            [
+                original,
+                "Câu trả lời trước của bạn bị hệ thống kiểm tra từ chối. Sửa đúng các lỗi trong "
+                "khối errors và trả lại TOÀN BỘ đối tượng JSON hợp lệ. "
+                + advice
+                + " "
+                + BEAT_SCENES_RULE,
+                data_block("previous_answer", answer[:REPAIR_MAX_ANSWER_CHARS]),
+                data_block("errors", errors),
+            ]
+        )
     )

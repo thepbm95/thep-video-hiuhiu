@@ -7,13 +7,15 @@ import re
 import uuid
 from typing import Any
 
+import pytest
 from sqlalchemy import select
-from tests.integration.api.conftest import ApiEnv
+from tests.integration.api.conftest import ApiEnv, ApiEnvBuilder
 from tests.integration.api.seeds import Draft, seed_draft, seed_render
 
 from vian_studio.domain.enums import RenderStatus
 from vian_studio.models import FeedbackEvent, RenderJob, Scene, Timeline
 from vian_studio.planning.formats import FORMATS
+from vian_studio.rendering.stack_ghost import accents as stack_accents
 
 BANNED = [
     r"\bconcepts?\b", r"\bclaims?\b", r"\bjobs?\b", r"\bQC\b", r"\bverdicts?\b", r"\bevidence\b",
@@ -755,7 +757,34 @@ def test_the_lid_moment_and_a_placement_go_in_one_request(env: ApiEnv) -> None:
     assert res.json()["events"] == 2
 
 
-def test_the_moment_cannot_be_taken_from_steam_over_a_pot_but_can_from_a_bowl(env: ApiEnv) -> None:
+@pytest.fixture
+def steam_env(build_env: ApiEnvBuilder) -> ApiEnv:
+    """The steam is drawn again (it is off by default): its lid-moment rules apply."""
+    api = build_env(render_steam=True)
+    api.login()
+    return api
+
+
+def test_with_steam_off_the_lid_moment_is_not_asked_for(env: ApiEnv) -> None:
+    draft = _seed(env)
+    _set_clip(env, draft, 1, steam=True)
+    _set_clip(env, draft, 2, steam=True, steam_open_ms=1_000)
+    _set_regions(env, draft, 1, POT)
+    _set_regions(env, draft, 2, POT)
+    taken = _patch(env, draft, _open(2, None))  # no steam is drawn: nothing needs the moment
+    assert taken.status_code == 200, taken.text
+    assert "steam_open_ms" not in _stored(env, draft)["tracks"]["video"][2]
+    clips = {
+        c["clip_index"]: c
+        for c in _layout(env, draft, [{"text": "a", "style": "body"}]).json()["clips"]
+    }
+    assert clips[1]["steam"] is True and clips[1]["steam_needs_lid_time"] is False
+
+
+def test_the_moment_cannot_be_taken_from_steam_over_a_pot_but_can_from_a_bowl(
+    steam_env: ApiEnv,
+) -> None:
+    env = steam_env
     draft = _seed(env)
     _set_clip(env, draft, 2, steam=True, steam_open_ms=1_000)
     _set_regions(env, draft, 2, POT)
@@ -771,7 +800,8 @@ def test_the_moment_cannot_be_taken_from_steam_over_a_pot_but_can_from_a_bowl(en
     assert _patch(env, draft, _open(2, None)).status_code == 200
 
 
-def test_overlay_layout_says_which_clips_need_the_lid_moment(env: ApiEnv) -> None:
+def test_overlay_layout_says_which_clips_need_the_lid_moment(steam_env: ApiEnv) -> None:
+    env = steam_env
     draft = _seed(env)
     _set_clip(env, draft, 1, steam=True)
     _set_clip(env, draft, 2, steam=True, steam_open_ms=700)
@@ -826,7 +856,7 @@ def test_a_reveal_outside_the_format_is_refused_in_vietnamese(env: ApiEnv) -> No
     draft = _seed(env)
     index = _text_index(env, draft, "body")
     before = _stored(env, draft)
-    assert "typewriter" not in FORMATS["story"].allowed_animations
+    assert "typewriter" not in FORMATS["story"].editor_animations
     res = _anim_patch(env, draft, index, animation="typewriter")
     assert res.status_code == 422
     error = res.json()["error"]
@@ -882,13 +912,40 @@ def test_highlight_needs_its_phrase_and_leaving_it_takes_the_phrase_away(env: Ap
     }
 
 
+def test_a_stack_may_name_its_big_word_and_a_wrong_phrase_is_refused(env: ApiEnv) -> None:
+    draft = _seed(env)
+    index = _text_index(env, draft, "body")
+    bad = _anim_patch(env, draft, index, animation="stack_ghost", highlight_text="không có đâu")
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "highlight_phrase_needed"
+    bare = _anim_patch(env, draft, index, animation="stack_ghost")  # no phrase: no word is big
+    assert bare.status_code == 200, bare.text
+    # the API takes only what the renderer draws: 1-2 whole words, never the whole line
+    for unusable in ("vừa ra lò", "Nóng hổi vừa ra lò", "hổi vừ"):
+        refused = _anim_patch(env, draft, index, animation="stack_ghost", highlight_text=unusable)
+        assert refused.status_code == 422, unusable
+        assert refused.json()["error"]["code"] in (
+            "highlight_phrase_unusable",
+            "highlight_phrase_needed",
+        )
+    named = _anim_patch(env, draft, index, animation="stack_ghost", highlight_text="hổi vừa")
+    assert named.status_code == 200, named.text
+    stored = _stored(env, draft)["tracks"]["text"][index]
+    assert (stored["animation"], stored["highlight_text"]) == ("stack_ghost", "hổi vừa")
+    words = tuple(stored["text"].split())
+    assert stack_accents(words, stored["highlight_text"]) == (False, True, True, False, False)
+    off = _anim_patch(env, draft, index, animation="fade")
+    assert off.status_code == 200, off.text
+    assert "highlight_text" not in _stored(env, draft)["tracks"]["text"][index]
+
+
 def test_the_format_lists_its_reveals_with_staff_words(env: ApiEnv) -> None:
     res = env.client.get("/api/formats/story/animations", headers=env.headers)
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["format"] == "story" and body["name"] == FORMATS["story"].name
     ids = [item["id"] for item in body["animations"]]
-    assert ids[0] == "none" and set(ids) == set(FORMATS["story"].allowed_animations)
+    assert ids[0] == "none" and set(ids) == set(FORMATS["story"].editor_animations)
     by_id = {item["id"]: item["label"] for item in body["animations"]}
     assert by_id["none"] == "Hiện ngay" and by_id["wave"] == "Nổi sóng"
     assert len(set(by_id.values())) == len(by_id)

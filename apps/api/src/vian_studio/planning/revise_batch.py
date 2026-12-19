@@ -562,6 +562,9 @@ _RESTORED_CLIP_FIELDS: tuple[tuple[str, ...], ...] = (
     ("steam_open_ms",),
     ("annotations",),
     ("overlay_3d",),
+    ("video_in_text",),  # style 3 (rendering/text_video_fill.py): a held scene keeps its word
+    ("seg_look",),  # styles 4 and 5 (rendering/seg_looks.py): a held scene keeps its look
+    ("menu_card",),  # effect K3 (rendering/seg_menu.py): a held scene keeps its menu card
 )
 TEXT_MATCH_WINDOW_MS = 3000  # a text with the same role this close in time is "the same text"
 _TEXT_KEPT_FIELDS = ("placement", "look", "accent", "origin")

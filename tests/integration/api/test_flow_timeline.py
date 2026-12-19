@@ -199,6 +199,14 @@ def test_an_unknown_situation_a_dish_or_an_unknown_video_are_refused(env: ApiEnv
     _nothing_written(env, draft)
 
 
+def test_the_removed_steam_template_is_refused_for_a_place_in_a_video(env: ApiEnv) -> None:
+    draft = _ready(env)
+    refused = _make(env, draft, _body(situation="hoi_nong_boc"))
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "flow_template_retired"
+    _nothing_written(env, draft)
+
+
 def test_an_approved_video_takes_no_package(env: ApiEnv) -> None:
     draft = _ready(env)
     seed_render(env, draft.timeline_id, RenderStatus.APPROVED)

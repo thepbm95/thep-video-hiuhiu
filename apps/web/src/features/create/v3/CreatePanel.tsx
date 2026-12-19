@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { industryText } from "@/lib/industry";
 import Link from "next/link";
 import { MENU_MISSING_TEXT, MENU_SETTINGS_HREF, PICK_REASON_TEXT, VIDEO_FORMAT_NAMES, VIDEO_FORMAT_ORDER } from "@/lib/labels";
 import HelpButton from "@/features/editor/HelpButton";
@@ -51,7 +52,7 @@ export default function CreatePanel({ form }: { form: CreateForm }) {
         <Alert>
           <p className="m-0">{MENU_MISSING_TEXT}</p>
           <Link href={MENU_SETTINGS_HREF} className="font-semibold text-ed-accent underline">
-            {"Mở Cài đặt · Menu món"}
+            {industryText("menuLink")}
           </Link>
         </Alert>
       ) : null}
@@ -158,7 +159,7 @@ export default function CreatePanel({ form }: { form: CreateForm }) {
           <p className="m-0">{error.text}</p>
           {error.menuLink ? (
             <Link href={MENU_SETTINGS_HREF} className="font-semibold text-ed-accent underline">
-              {"Mở Cài đặt · Menu món"}
+              {industryText("menuLink")}
             </Link>
           ) : null}
         </Alert>

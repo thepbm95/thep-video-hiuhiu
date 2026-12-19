@@ -217,8 +217,7 @@ def test_wait_notices_are_plain_vietnamese_without_codes() -> None:
     )
     login = ClaudeNotLoggedInError("x").notice(run_at, ICT)
     assert login == (
-        "Claude chưa đăng nhập (có thể đang đổi tài khoản). "
-        "Hệ thống sẽ tự thử lại sau ít phút."
+        "Claude chưa đăng nhập (có thể đang đổi tài khoản). Hệ thống sẽ tự thử lại sau ít phút."
     )
     for text in (limit, login, ClaudeUsageLimitError("x").expired_notice(timedelta(hours=24))):
         assert "_" not in text and "/login" not in text and "429" not in text

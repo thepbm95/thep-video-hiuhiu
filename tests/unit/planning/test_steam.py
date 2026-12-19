@@ -20,7 +20,7 @@ from tests.unit.planning.test_house_rules import (
 
 from vian_studio.planning.effects import MAX_STEAMS, STEAM_MIN_CLIP_MS, apply_house_rules
 from vian_studio.planning.formats import FORMATS
-from vian_studio.planning.prompts import EFFECT_RULES, STEAM_TEXT, effects_text
+from vian_studio.planning.prompts import EFFECT_RULES, effects_text
 from vian_studio.planning.schemas import Timeline, TimelineDraft, json_schema_for
 
 STEAM_FORMATS: set[str] = set()  # steam was dropped
@@ -162,18 +162,12 @@ def test_running_the_rules_twice_gives_the_same_timeline() -> None:
 
 # ---------------------------------------------------------------- the prompt
 @pytest.mark.parametrize("key", sorted(FORMATS))
-def test_the_prompt_offers_steam_exactly_where_the_format_does(key: str) -> None:
-    text = effects_text(FORMATS[key])
-    assert (STEAM_TEXT in text) is (key in STEAM_FORMATS)
-    assert "steam" not in text.lower()
-    assert STEAM_TEXT in effects_text(STEAM_STORY)  # the line is kept for a format that offers it
+def test_no_prompt_line_offers_steam_even_for_a_format_that_would(key: str) -> None:
+    """The prompt line of the steam is gone (merge of 59927f9 with the industry / B4 lanes): see
+    test_no_steam_anywhere.py. A format object with `steam=True` only keeps the house rules."""
+    assert "steam" not in effects_text(FORMATS[key]).lower()
+    assert "steam" not in effects_text(STEAM_STORY).lower()
 
 
 def test_the_rules_do_not_suggest_steam() -> None:
     assert "steam" not in EFFECT_RULES.lower()
-
-
-def test_the_steam_line_is_short_and_has_no_forbidden_word() -> None:
-    assert len(STEAM_TEXT.split()) <= 20  # timeline-v18: the whole line
-    assert "tiếng" not in STEAM_TEXT.lower()
-    assert STEAM_TEXT.startswith("steam ")

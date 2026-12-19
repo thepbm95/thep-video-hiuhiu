@@ -48,8 +48,8 @@ SITUATIONS: tuple[Situation, ...] = (
             "with the exact start-frame view of [DISH] in the wok. Use a smooth low-angle "
             "dolly-in while the wok makes one controlled tossing motion. The food rises only "
             "slightly, follows realistic gravity, and lands with every ingredient retaining its "
-            "original shape, quantity, texture, and color. Existing steam may move naturally, but "
-            "do not create excessive flames or oil explosions. Continue into a gentle 15-degree "
+            "original shape, quantity, texture, and color. Do not create excessive flames or oil "
+            "explosions. Continue into a gentle 15-degree "
             "orbit and settle precisely on the exact end frame. Keep the wok, stove, and all "
             "visible utensils consistent with both real photographs."
         ),
@@ -71,8 +71,8 @@ SITUATIONS: tuple[Situation, ...] = (
             "Create a 5-second high-energy but realistic cooking shot from the start frame to the "
             "end frame. Start on the exact start frame of [DISH]. Perform a fast, smooth push-in "
             "toward the wok as the existing burner flame briefly grows around the outside bottom "
-            "edge of the wok, never through the food. Add restrained heat shimmer and a small "
-            "amount of natural steam. Arc the camera sideways in a controlled 20-degree orbit, "
+            "edge of the wok, never through the food. Add restrained heat shimmer only. Arc the "
+            "camera sideways in a controlled 20-degree orbit, "
             "then ease out and match the exact end frame. Preserve the dish, sauce color, wok, "
             "stove, and every visible ingredient; no new garnish, sparks, hands, or utensils."
         ),
@@ -133,26 +133,6 @@ SITUATIONS: tuple[Situation, ...] = (
         ),
     ),
     Situation(
-        key="hoi_nong_boc",
-        label="Hơi nóng bốc",
-        prompt=(
-            "Create a 5-second quiet, sensory food shot from the start frame to the end frame. "
-            "Begin on the exact start frame of [DISH]. Use a very slow macro push-in while two or "
-            "three thin, translucent trails of steam rise naturally from [DETAIL]. The steam must "
-            "drift upward and dissolve without hiding the dish, changing its color, or turning "
-            "into smoke or flames. Add only subtle heat shimmer directly above the hot surface. "
-            "Maintain the exact plating and background, then ease the focus onto [DETAIL] and "
-            "arrive precisely at the end frame."
-        ),
-        seconds=5,
-        default_detail="the hot dish shown in the frames",
-        use_when="Hai khung gần giống nhau và mục tiêu chính là làm món nóng, thơm, vừa nấu xong.",
-        risk=(
-            "Hơi nước dễ thành khói dày hoặc che mất món; giới hạn hai đến ba làn hơi mỏng, trong "
-            "và tan nhanh."
-        ),
-    ),
-    Situation(
         key="bay_mam",
         label="Bày mâm",
         prompt=(
@@ -206,8 +186,8 @@ SITUATIONS: tuple[Situation, ...] = (
             "Create a 6-second cinematic reveal from the start frame to the end frame. Start on "
             "the exact start frame showing the covered pot of [DISH]. Use a smooth 20-degree "
             "orbit and slight dolly-in as the existing lid lifts slowly upward and moves only far "
-            "enough to reveal the dish shown in the end frame. Release one restrained puff of "
-            "translucent steam that clears quickly. Keep the lid circular and rigid, keep the pot "
+            "enough to reveal the dish shown in the end frame. Keep the lid "
+            "circular and rigid, keep the pot "
             "rim stable, and do not invent a hand if none is visible. Do not let the lid, hand, "
             "or utensil intersect or deform the food. Settle into the exact end-frame angle and "
             "composition."
@@ -252,7 +232,7 @@ SITUATIONS: tuple[Situation, ...] = (
             "brief soft light leak, then perform one smooth whip-pan downward toward the "
             "table. Use controlled motion blur to bridge the two real frames, reveal only the "
             "dish and tableware present in the end frame, and decelerate into a gentle dolly-in "
-            "that lands exactly on the end frame. Do not use fire or opaque smoke as the "
+            "that lands exactly on the end frame. Do not use fire as the "
             "transition."
         ),
         seconds=7,
@@ -260,7 +240,7 @@ SITUATIONS: tuple[Situation, ...] = (
         use_when="Mở đầu bằng biển hiệu thật của quán và kết thúc ở món hoặc mâm món thật.",
         risk=(
             "AI hay sửa chữ biển hiệu, tạo chữ phụ hoặc chuyển cảnh đột ngột; khóa toàn bộ chữ và "
-            "dùng light leak cùng whip-pan thay cho lửa, khói dày."
+            "dùng light leak cùng whip-pan thay cho lửa."
         ),
     ),
     Situation(
@@ -274,8 +254,8 @@ SITUATIONS: tuple[Situation, ...] = (
             "transition through realistic cooking changes into their cooked appearance and exact "
             "arrangement in the end frame. Do not add, remove, duplicate, or substitute any "
             "ingredient; do not invent garnish, seasoning, cookware, hands, or utensils. Avoid "
-            "liquid morphing or melting shapes. Use a brief veil of natural steam to conceal the "
-            "midpoint, then clear it and settle precisely on the end frame."
+            "liquid morphing or melting shapes. Carry the midpoint with a soft focus pull and a "
+            "slight change of angle, then settle precisely on the end frame."
         ),
         seconds=7,
         default_detail="the cooked dish shown in the end frame",
@@ -284,8 +264,8 @@ SITUATIONS: tuple[Situation, ...] = (
             "nấu."
         ),
         risk=(
-            "AI dễ biến hình kiểu tan chảy, thêm nguyên liệu hoặc đổi thành món khác; dùng hơi "
-            "nước che điểm giữa và yêu cầu ánh xạ đúng từng nguyên liệu."
+            "AI dễ biến hình kiểu tan chảy, thêm nguyên liệu hoặc đổi thành món khác; dùng "
+            "chuyển nét nhẹ ở điểm giữa và yêu cầu ánh xạ đúng từng nguyên liệu."
         ),
     ),
     Situation(

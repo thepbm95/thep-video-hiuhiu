@@ -32,6 +32,7 @@ const SPECS: Record<string, PreviewSpec> = {
   blur: spec("pvbl"),
   slide: spec("pvw"),
   zoom: spec("pvz"),
+  zoom_strong: spec("pvz"),
   slide_right: spec("pvwr"),
   slide_up: spec("pvup"),
   slide_down: spec("pvdn"),

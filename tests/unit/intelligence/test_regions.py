@@ -21,6 +21,8 @@ from vian_studio.domain.enums import JobKind, JobStatus
 from vian_studio.domain.errors import IntelligenceDependencyError
 from vian_studio.intelligence.indexing import IntelligenceAdapters, make_source_index_handler
 from vian_studio.intelligence.regions import (
+    AVOID_LABELS,
+    COOKING_LABELS,
     DETECT_PROMPTS,
     FACE_MIN_SCORE,
     LABEL_MIN_SCORES,
@@ -28,6 +30,7 @@ from vian_studio.intelligence.regions import (
     PEOPLE_LABELS,
     PEOPLE_MIN_SCORES,
     PER_LABEL,
+    SERVED_LABELS,
     RegionBox,
     RegionsStage,
     SceneRegions,
@@ -744,3 +747,41 @@ def test_a_regions_failure_does_not_fail_the_index_job(
     assert status is JobStatus.SUCCEEDED
     assert "transformers" in result["regions_skipped"]
     assert "regions" not in result
+
+
+def test_food_prompts_and_scores_stay_unchanged() -> None:
+    assert DETECT_PROMPTS == (
+        "a photo of a pot",
+        "a photo of a wok",
+        "a photo of a bowl",
+        "a photo of a plate",
+        "a photo of a face",
+        "a photo of a person",
+    )
+    assert SERVED_LABELS == ("bowl", "plate")
+    assert COOKING_LABELS == ("wok", "pot")
+    assert AVOID_LABELS == ("bowl", "pot", "plate")
+    assert LABEL_MIN_SCORES == {"pot": 0.30, "bowl": 0.35, "plate": 0.35}
+
+
+def test_general_regions_avoid_main_boxes_and_skip_lid_steam() -> None:
+    boxes = [
+        _box("bottle", 0.6, (0.2, 0.2, 0.6, 0.8)),
+        _box("smartphone", 0.4, (0.65, 0.3, 0.9, 0.7)),
+    ]
+    faces = [_box("face", 0.5, (0.1, 0.05, 0.25, 0.2))]
+    regions = derive_regions(
+        boxes,
+        version="owlv2-base-v4+general+abcd1234",
+        keyframe="kf.jpg",
+        motion=None,
+        faces=faces,
+        main_keys=frozenset({"bottle", "smartphone"}),
+        served_keys=frozenset(),
+        lid_keys=frozenset(),
+    )
+    assert regions.dish_center is not None
+    assert all(b.steam_ok is None for b in regions.boxes)
+    avoid = avoid_boxes(regions)
+    assert len(avoid) == 3  # both general boxes + face
+    assert avoid_boxes(regions.to_json()) == avoid

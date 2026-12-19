@@ -59,7 +59,7 @@ from vian_studio.ai.base import (
     provider_label,
     wait_reason_for,
 )
-from vian_studio.ai.claude_cli import image_listing
+from vian_studio.ai.claude_cli import final_user_prompt
 from vian_studio.ai.cli_common import (
     CliTimeoutError,
     build_env,
@@ -88,6 +88,9 @@ _EXTENSION_GLOB = "openai.chatgpt-*/bin/*/codex.exe"  # the ChatGPT VS Code exte
 _FALLBACK_MODEL = "codex-default"
 # The login lives in CODEX_HOME (default ~/.codex); everything else is the shared allowlist.
 _EXTRA_ENV = ("CODEX_HOME",)
+# What the prompt carries before the listing of the attached keyframe copies (the same
+# `final_user_prompt` as the Claude client, with its own header).
+CODEX_IMAGE_LISTING_HEADER = "\n\nẢnh keyframe đã đính kèm, theo số thứ tự:\n"
 
 
 # ---------------------------------------------------------------------- errors
@@ -588,10 +591,9 @@ class CodexCliClient:
         with tempfile.TemporaryDirectory(prefix="vian-codex-") as tmp:
             workdir = Path(tmp).resolve()
             images = prepare_images(request.images, workdir, settings.claude_image_max_px)
-            prompt = request.prompt
-            if images:
-                listing = image_listing(images, request.image_scenes)
-                prompt += "\n\nẢnh keyframe đã đính kèm, theo số thứ tự:\n" + listing
+            prompt = final_user_prompt(
+                request.prompt, images, request.image_scenes, header=CODEX_IMAGE_LISTING_HEADER
+            )
             (workdir / "schema.json").write_text(
                 json.dumps(strict_schema(request.schema), ensure_ascii=False), encoding="utf-8"
             )

@@ -227,13 +227,13 @@ describe("SceneStrip2: dải cảnh của màn biên tập", () => {
     rerender(<Harness full />);
     const diamonds = screen.getAllByTestId("transition-diamond");
     expect(diamonds).toHaveLength(3);
-    expect(diamonds.map((node) => node.textContent)).toEqual(["Mờ chồng", "Phóng chuyển cảnh", "Vụt ngang nhoè"]);
+    expect(diamonds.map((node) => node.textContent)).toEqual(["Mờ chồng", "Zoom nhẹ", "Vụt ngang nhoè"]);
     expect(diamonds.map((node) => node.getAttribute("data-strong"))).toEqual(["false", "true", "true"]);
   });
 
   it("bấm hình thoi báo ra cảnh cần đổi và hiện 'đã đổi' khi chuyển cảnh được sửa", () => {
     render(<Harness full withTransitionButton />);
-    const first = screen.getByRole("button", { name: "Chuyển cảnh 2 sang 3: Phóng chuyển cảnh. Bấm để đổi" });
+    const first = screen.getByRole("button", { name: "Chuyển cảnh 2 sang 3: Zoom nhẹ. Bấm để đổi" });
     expect(screen.queryByText("đã đổi")).not.toBeInTheDocument();
     fireEvent.click(first);
     expect(screen.getByText("đã đổi")).toBeInTheDocument();

@@ -333,6 +333,71 @@ def dark_read_warning(scene_id: str, edge: str, dark_ms: int, read_ms: int) -> s
     return f"edge_dark_read: {scene_id} {edge} {dark_ms}"
 
 
+@dataclass(frozen=True)
+class SceneEdges:
+    """What the render knows of one scene's file edges (the arguments of `edge_use_warnings` that
+    do not depend on the use)."""
+
+    file_end: int
+    lead: int
+    tail: int
+    soft_head: int
+    soft_tail: int
+    readable_from: int
+    readable_until: int
+
+
+def scene_use_warnings(
+    scene_id: str,
+    uses: Sequence[tuple[str, int, int]],
+    edges: SceneEdges,
+    reads_past: Mapping[str, int] | None = None,
+) -> list[str]:
+    """The warnings of every use of a scene (`uses`: `(where, use_in, use_out)`), each once.
+    `reads_past`: per `where` the ms a use reads after its `use_out`, into the next clip, in the
+    dissolve or other scene change that overlaps it (what the renderer reads is `source_out` plus
+    the overlap, not `source_out`); never past `edges.readable_until`. A use not named (a panel,
+    which is never read past its `source_out`) reads what it plans."""
+    found: list[str] = []
+    for where, use_in, use_out in uses:
+        past = (reads_past or {}).get(where, 0)
+        read_out = max(use_out, min(use_out + past, edges.readable_until))
+        for message in edge_use_warnings(
+            scene_id,
+            where,
+            use_in,
+            read_out,
+            file_end=edges.file_end,
+            lead=edges.lead,
+            tail=edges.tail,
+            soft_head=edges.soft_head,
+            soft_tail=edges.soft_tail,
+            readable_from=edges.readable_from,
+            readable_until=edges.readable_until,
+        ):
+            if message not in found:
+                found.append(message)
+    return found
+
+
+def render_edge_warnings(
+    uses: Mapping[str, Sequence[tuple[str, int, int]]],
+    edges: Mapping[str, SceneEdges],
+    overlaps: Sequence[int],
+) -> list[str]:
+    """The dark-edge warnings of a whole render (`scene_use_warnings` per scene, each message
+    once). `overlaps`: how long each clip really overlaps the next in the graph that is built
+    (`FfmpegPlan.overlaps`, a 3D transition's own window included), so what a clip reads past its
+    `source_out` is the real one, not the planned one."""
+    past = {f"clip {number}": overlap for number, overlap in enumerate(overlaps)}
+    found: list[str] = []
+    for scene_id, scene_uses in uses.items():
+        for message in scene_use_warnings(scene_id, scene_uses, edges[scene_id], past):
+            if message not in found:
+                found.append(message)
+    return found
+
+
 def edge_use_warnings(  # noqa: PLR0913
     scene_id: str,
     where: str,

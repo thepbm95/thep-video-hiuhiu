@@ -64,11 +64,11 @@ def test_off_the_format_rules_and_the_qc_prompt_are_unchanged() -> None:
     )
     assert format_rules_text(FORMATS["kitchen"]) in qc
     assert "Tổng thời lượng các clip" not in qc
-    assert QC_PROMPT_VERSION == "editorial-qc-v2"  # unchanged: QC never sees the switch
+    assert QC_PROMPT_VERSION == "editorial-qc-v3"  # live: v2; QC never sees the switch
 
 
 def test_off_the_version_is_the_plain_one() -> None:
-    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v21"
     assert "+" not in TIMELINE_PROMPT_VERSION
 
 

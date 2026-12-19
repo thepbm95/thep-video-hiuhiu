@@ -339,7 +339,7 @@ def test_the_plan_is_deterministic(builder: FilterGraphBuilder) -> None:
 
 @pytest.mark.parametrize(
     ("transition", "xfade"),
-    [("dissolve", "fade"), ("fade_black", "fadeblack"), ("slide", "slideleft"), ("zoom", "zoomin")],
+    [("dissolve", "fade"), ("fade_black", "fadeblack"), ("slide", "slideleft")],
 )
 def test_each_soft_transition_is_an_ffmpeg_xfade(
     builder: FilterGraphBuilder, transition: str, xfade: str
@@ -482,7 +482,9 @@ def test_a_clip_at_the_end_of_its_scene_never_holds_its_last_frame(
     assert input_lengths(partly)[2] == "5.100"
     assert "stop_duration=1." not in partly.filter_graph
     assert "trim=duration=5.100,setpts" in partly.filter_graph
-    assert "xfade=transition=zoomin:duration=0.100:offset=11.000" in partly.filter_graph
+    # 100 ms = 3 frames: the studio zoom over them (never FFmpeg's zoomin), not an xfade
+    assert "zoomin" not in partly.filter_graph and "xfade" not in partly.filter_graph
+    assert "[zm3_fx]" in partly.filter_graph and "acrossfade=d=0.100" in partly.filter_graph
     assert partly.expected_duration_ms == 28_000
 
 
@@ -515,7 +517,8 @@ def test_a_fast_montage_of_zooms_lasts_as_planned_and_keeps_its_cta(
     assets = RenderAssets({s: ClipAsset(SOURCE, True, 16_000) for s in bounds}, font=FONT)
     plan = build(builder, draft, assets)
     assert draft.timeline.duration_ms == 16_000
-    assert plan.filter_graph.count("xfade=transition=zoomin") == 15
+    assert "zoomin" not in plan.filter_graph and "xfade" not in plan.filter_graph
+    assert plan.filter_graph.count("maskedmerge") == 15  # one studio zoom per boundary
     assert plan.expected_duration_ms == 16_000  # was 11 500: under the 13.5 s QC minimum
     assert "between(t,13.500,16.000)" in plan.filter_graph  # was clamped to 11.500-11.500
     assert plan.time_points[-1] == 15_500

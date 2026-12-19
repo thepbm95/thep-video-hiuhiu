@@ -328,7 +328,7 @@ def test_a_key_nobody_knows_still_makes_the_idea_invalid() -> None:
 # ---- 3D / Flow suggestions are apart from the effects ------------------------------------------
 
 
-def suggestion(kind: str = "threejs", value: str = "steam3", **overrides: Any) -> dict[str, Any]:
+def suggestion(kind: str = "threejs", value: str = "carousel", **overrides: Any) -> dict[str, Any]:
     data: dict[str, Any] = {"kind": kind, "value": value, "reason": "Hơi nóng bốc lên rõ trên bát."}
     data.update(overrides)
     return data
@@ -357,7 +357,7 @@ def test_a_suggestion_is_unused_until_the_owner_takes_it() -> None:
         )
     )
     first, second = draft.shots[0].suggestions
-    assert (first.kind, first.value, first.used) == ("threejs", "steam3", False)
+    assert (first.kind, first.value, first.used) == ("threejs", "carousel", False)
     assert (second.kind, second.used) == ("flow", False)
     assert draft.trimmed == []
     stored = draft.to_data()["shots"][0]["suggestions"]

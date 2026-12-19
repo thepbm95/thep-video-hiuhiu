@@ -225,7 +225,7 @@ describe("StepDescribe (bước ① Mô tả)", () => {
   });
 
   it("Tự chọn clip: khoá nút tới khi chọn clip thật, rồi gửi đúng danh sách cùng kiểu video", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm"), clip("s2", "Phở bò")], total: 2, limit: 200, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm"), clip("s2", "Phở bò")], total: 2, limit: 200, offset: 0, warnings: [] });
     render(<StepDescribe onQueued={vi.fn()} />);
     await menuChecked();
     fireEvent.click(within(screen.getByRole("group", { name: "Kiểu video" })).getByLabelText("Top 3 nổi bật"));
@@ -251,7 +251,7 @@ describe("StepDescribe (bước ① Mô tả)", () => {
   });
 
   it("máy chủ báo clip chưa xử lý xong thì hiện câu dễ hiểu", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0, warnings: [] });
     vi.mocked(api.generateConcepts).mockRejectedValueOnce(Object.assign(new Error("x"), { code: "sources_not_ready" }));
     render(<StepDescribe onQueued={vi.fn()} />);
     await menuChecked();
@@ -267,7 +267,7 @@ describe("StepDescribe (bước ① Mô tả)", () => {
     const all = [clip("s1", "Chả tôm cốm"), clip("s2", "Phở bò"), clip("s3", "Miến trộn")];
     vi.mocked(api.getSources).mockImplementation(async (params) => {
       const items = params?.q ? all.filter((c) => c.caption?.includes(params.q ?? "")) : params?.newWithinDays ? [all[2]] : all;
-      return { items, total: items.length, limit: 200, offset: 0 };
+      return { items, total: items.length, limit: 200, offset: 0, warnings: [] };
     });
     render(<StepDescribe onQueued={vi.fn()} />);
     await menuChecked();
@@ -314,7 +314,7 @@ describe("StepDescribe (bước ① Mô tả)", () => {
   });
 
   it("Tự chọn clip mà chưa chọn clip nào: nút khoá và có lý do ngay dưới nút; bỏ hết clip thì khoá lại", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0, warnings: [] });
     const { container } = render(<StepDescribe onQueued={vi.fn()} />);
     await menuChecked();
     expect(screen.queryByText(PICK_REASON)).toBeNull();
@@ -345,7 +345,7 @@ describe("StepDescribe (bước ① Mô tả)", () => {
   });
 
   it("máy chủ báo clip chưa xử lý xong (lỗi thật 422) thì hiện câu dễ hiểu, không lộ mã lỗi", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [clip("s1", "Chả tôm cốm")], total: 1, limit: 200, offset: 0, warnings: [] });
     const { ApiError } = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
     vi.mocked(api.generateConcepts).mockRejectedValueOnce(
       new ApiError(422, "Có clip không còn trong kho hoặc chưa xử lý xong.", "sources_not_ready", "sources_not_ready")

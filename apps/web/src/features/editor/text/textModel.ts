@@ -237,14 +237,14 @@ export function createTextState(overlays: readonly EditorTextOverlay[]): TextSta
 const hasIndex = (state: TextState, index: number): boolean =>
   Number.isInteger(index) && index >= 0 && index < state.overlays.length;
 
-/** "Tô nổi" cần một cụm từ có thật trong chữ; kiểu khác (trừ "khối màu quét") không mang cụm từ. */
+/** "Tô nổi" cần một cụm từ có thật trong chữ; kiểu khác (trừ "khối màu quét" và "xếp từng từ", cụm do kịch bản ghi) không mang cụm từ. */
 function normalizeHighlight(overlay: EditorTextOverlay): EditorTextOverlay {
   if (overlay.animation === "highlight") {
     if (overlay.highlight_text && overlay.text.includes(overlay.highlight_text)) return overlay;
     const first = overlay.text.trim().split(/\s+/)[0] ?? "";
     return { ...overlay, highlight_text: first === "" ? null : first };
   }
-  if (overlay.animation !== "marker" && "highlight_text" in overlay) {
+  if (overlay.animation !== "marker" && overlay.animation !== "stack_ghost" && "highlight_text" in overlay) {
     const { highlight_text: _dropped, ...rest } = overlay;
     void _dropped;
     return rest;

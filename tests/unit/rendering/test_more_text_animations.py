@@ -142,6 +142,7 @@ def test_the_enumeration_has_the_new_values_after_the_old_ones() -> None:
         "slam",
         "marker",
         "punch",
+        "stack_ghost",
     )
 
 

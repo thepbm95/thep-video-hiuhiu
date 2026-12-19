@@ -117,8 +117,8 @@ def test_the_prompt_limits_bw_reveal_and_names_look_among_the_fields() -> None:
     assert "polaroid và bw_reveal mỗi video một lần, bw_reveal chỉ để khoe món hoàn chỉnh" in (
         EFFECT_RULES
     )
-    assert "warm hoặc vivid cho cận cảnh món, không đặt cho mọi clip" in EFFECT_RULES
-    assert "none luôn hợp lệ và thường là lựa chọn đúng" in EFFECT_RULES
+    assert "warm hoặc vivid chỉ cho cận cảnh món, không phải mọi clip" in EFFECT_RULES
+    assert "none luôn hợp lệ, thường đúng cho phần còn lại" in EFFECT_RULES
     assert "motion, look, focus, layout" in EFFECT_RULES
     assert "tiếng" not in EFFECT_RULES
     assert all("tiếng" not in words for words in LOOK_TEXT.values())

@@ -150,12 +150,24 @@ def test_a_montage_longer_than_twenty_seconds_is_rejected() -> None:
     assert "fast_montage lasts 15000-20000 ms" in errors_of(excinfo)
 
 
-@pytest.mark.parametrize(("key", "transition"), [("slow_closeup", "slide"), ("space", "zoom")])
+@pytest.mark.parametrize(
+    ("key", "transition"),
+    [("slow_closeup", "slide"), ("space", "zoom"), ("space", "zoom_strong")],
+)
 def test_a_transition_the_format_does_not_use_is_rejected(key: str, transition: str) -> None:
     data = draft_for(key)
     data["timeline"]["tracks"]["video"][0]["transition_out"] = transition
     with pytest.raises(ValidationError, match=f"transition '{transition}'"):
         check(data, key)
+
+
+@pytest.mark.parametrize("key", ["top3", "fast_montage"])
+@pytest.mark.parametrize("transition", ["zoom", "zoom_strong"])
+def test_both_zoom_codes_are_allowed_where_zoom_was(key: str, transition: str) -> None:
+    assert {"zoom", "zoom_strong"} <= set(FORMATS[key].transitions)
+    data = top3() if key == "top3" else draft_for(key)
+    data["timeline"]["tracks"]["video"][0]["transition_out"] = transition
+    check(data, key)
 
 
 def test_the_last_clip_transition_is_ignored() -> None:

@@ -97,7 +97,15 @@ def warned(plan: FfmpegPlan, code: str) -> list[str]:
 
 # ---------------------------------------------------------------- the tables
 def test_every_look_that_is_drawn_has_a_motion_and_the_costly_ones_a_geq() -> None:
-    assert set(OWN_MOTION) == set(MORE_LOOKS)
+    assert set(OWN_MOTION) == set(MORE_LOOKS) | {
+        "m1",
+        "m2",
+        "m6",
+        "m7",
+        "m8",
+        "m9",
+        "m12",
+    }  # B1: chu-moi looks
     assert set(WIPES) | set(SHINES) == EXPENSIVE_LOOKS  # the costly looks are the geq ones
     assert not set(WIPES) & set(SHINES)
 

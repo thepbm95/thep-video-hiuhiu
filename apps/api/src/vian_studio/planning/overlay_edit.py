@@ -44,6 +44,7 @@ from vian_studio.planning.schemas import (
     VideoClip,
 )
 from vian_studio.planning.timeline_edit import EditProblem, PlannedEvent, tag_new_events
+from vian_studio.rendering import stack_ghost
 from vian_studio.rendering.annotations import ink_in_safe_zone, ink_rect, resolve
 from vian_studio.rendering.filtergraph import LOOK_MOTIONS, TURNED_MOTIONS, numeral_ink_rect
 from vian_studio.rendering.look_layout import DEFAULT_FONT_PACK, text_box
@@ -60,6 +61,7 @@ from vian_studio.rendering.subtitles import (
     TextLayout,
     TextLayouter,
     TextMeasure,
+    clean_text,
 )
 
 MAX_PATCHES = 40
@@ -84,7 +86,7 @@ class _In(BaseModel):
 class TextPatch(_In):
     """One text of the video (by its index in the text track). A field that is left out stays;
     `placement`, `look` and `accent` set to null go back to the style's own. `animation` (how the
-    text appears) is one of the format's own (`fmt.allowed_animations`); null or left out keeps it.
+    text appears) is one of the format's own (`fmt.editor_animations`); null or left out keeps it.
     `highlight_text` is the phrase "highlight" (or "marker") colours."""
 
     index: int = Field(ge=0)
@@ -545,9 +547,9 @@ def _set_animation(
     `after` of the style event. True when the reveal itself changed."""
     old = str(overlay.get("animation", "none"))
     wanted = patch.animation if patch.animation is not None else old
-    if patch.animation is not None and fmt is not None and wanted not in fmt.allowed_animations:
+    if patch.animation is not None and fmt is not None and wanted not in fmt.editor_animations:
         usable = ", ".join(
-            f"“{animation_label(a)}”" for a in sorted(fmt.allowed_animations, key=_reveal_order)
+            f"“{animation_label(a)}”" for a in sorted(fmt.editor_animations, key=_reveal_order)
         )
         raise EditProblem(
             422,
@@ -557,12 +559,13 @@ def _set_animation(
         )
     old_phrase = overlay.get("highlight_text")
     phrase = patch.highlight_text if patch.highlight_text is not None else old_phrase
-    if wanted not in ("highlight", "marker"):
+    if wanted not in ("highlight", "marker", "stack_ghost"):
         if patch.highlight_text is not None:
             raise EditProblem(
                 422,
                 "highlight_phrase_unused",
-                "Cụm chữ được nhấn chỉ dùng với kiểu hiện “Tô nổi” hoặc “Khối màu quét”.",
+                "Cụm chữ được nhấn chỉ dùng với kiểu hiện “Tô nổi”, “Khối màu quét” hoặc "
+                "“Xếp từng từ + bóng mờ”.",
             )
         phrase = None
     elif wanted == "highlight" and (
@@ -577,6 +580,18 @@ def _set_animation(
         raise EditProblem(
             422, "highlight_phrase_needed", "Cụm chữ được nhấn phải là một phần của dòng chữ."
         )
+    if wanted == "stack_ghost" and isinstance(phrase, str):
+        # the same rule as the renderer (stack_ghost.accents): 1-2 whole words, not the whole line
+        words = tuple(clean_text(str(overlay["text"])).split())
+        if not any(stack_ghost.accents(words, phrase)):
+            if patch.highlight_text is not None:
+                raise EditProblem(
+                    422,
+                    "highlight_phrase_unusable",
+                    "Kiểu hiện “Xếp từng từ + bóng mờ” chỉ nhấn một hoặc hai từ liền nhau trong "
+                    "dòng chữ, và không nhấn cả dòng: hãy chọn cụm ngắn hơn.",
+                )
+            phrase = None  # a phrase kept from another reveal that a stack could not show
     if wanted != old:
         before["animation"], after["animation"] = old, wanted
         if wanted == "none":

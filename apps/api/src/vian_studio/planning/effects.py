@@ -7,9 +7,14 @@ exactly as before effects existed. Which values a video format may use lives in
 `planning/formats.py` (the schema and the timeline prompt both read it).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
+from vian_studio.industry import (
+    FOOD_ONLY_STICKERS,
+    NEUTRAL_STICKER,
+    food_stickers_allowed,
+)
 from vian_studio.intelligence.text import tokens
 from vian_studio.planning.formats import effective_position
 from vian_studio.rendering.overlays import GLASS_MIN_CLIP_MS, GLASS_MIN_CLIP_WITH_NUMERAL_MS
@@ -34,6 +39,7 @@ TextAnimation = Literal[
     "slam",
     "marker",
     "punch",
+    "stack_ghost",
 ]
 Motion = Literal[
     "none",
@@ -76,6 +82,7 @@ TEXT_ANIMATION_LABELS: dict[str, str] = {
     "slam": "Chữ dập",
     "marker": "Khối màu quét",
     "punch": "Mở đầu phóng mạnh",
+    "stack_ghost": "Xếp từng từ + bóng mờ",
 }
 NO_ANIMATION_LABEL = "Hiện ngay"
 MOTIONS: tuple[str, ...] = get_args(Motion)
@@ -241,7 +248,8 @@ BIG_EFFECT_GAP_MS = 5_000  # two big effects (collage, shake, bw reveal...) star
 # The motions that count as a big effect (one motion per clip, so a clip has at most one of them).
 BIG_MOTIONS: tuple[str, ...] = ("shake", "freeze_push", "speed_ramp", "boomerang", "shutter")
 # Transitions (planning/formats.py `Transition`) that are soft: a cut, a match cut and the gentle
-# fades. Every other transition is strong, and a video keeps at most MAX_STRONG_TRANSITIONS.
+# fades. Every other transition is strong (`zoom` and `zoom_strong` both are), and a video keeps at
+# most MAX_STRONG_TRANSITIONS.
 SOFT_TRANSITIONS: tuple[str, ...] = ("cut", "match_cut", "dissolve", "fade_black", "blur")
 MAX_STRONG_TRANSITIONS = 2
 
@@ -347,6 +355,34 @@ def dish_names_by_clip(timeline: "Timeline") -> dict[int, str]:
     return names
 
 
+def dish_names_by_scene_pair(
+    timeline: "Timeline", scene_check: Callable[[str, str], bool] | None
+) -> dict[int, str]:
+    """Like `dish_names_by_clip`, but a name is the clip's only when THAT clip's scene is verified
+    for it on its own (review K3 C2). A `dish_name` claim may cite several scenes and counts as
+    verified when one of them proves the dish, so the claim alone says nothing about the others:
+    `scene_check(scene_id, name)` (ClaimChecker.check_dish(name, [scene_id]) is VERIFIED) must hold
+    for the pair. With no `scene_check`, only a claim that cites the clip's own scene and no other
+    one is taken (its claim-level check was that very pair)."""
+    names: dict[int, str] = {}
+    for index, clip in enumerate(timeline.tracks.video):
+        for claim in timeline.claims:
+            name = " ".join((claim.dish_name or "").split())
+            if claim.kind != "dish_name" or not name or claim.human_review:
+                continue
+            cited = {c.ref for c in claim.evidence if c.kind == "scene_text"}
+            if clip.scene_id not in cited:
+                continue
+            if scene_check is None:
+                if cited != {clip.scene_id}:
+                    continue
+            elif not scene_check(clip.scene_id, name):
+                continue
+            names[index] = name
+            break
+    return names
+
+
 def glass_tag_min_clip_ms(clip: "VideoClip", *, has_numeral: bool) -> int:
     """The shortest clip that keeps a glass tag: GLASS_TAG_NUMERAL_MIN_CLIP_MS when the clip has a
     numeral the renderer will draw (`has_numeral`: its format has numerals and the clip is single
@@ -396,8 +432,23 @@ def _glass_tag_rules(
     return fixes
 
 
+def _general_sticker_rules(clips: list["VideoClip"], food_stickers_ok: bool) -> list[str]:
+    """A sticker of the food trade (yum, drool) in a plan of another industry becomes the neutral
+    one (`general_sticker_swapped:clip_<i>`), so the caps of `_sticker_rules` still apply to it."""
+    if food_stickers_ok:
+        return []
+    fixes: list[str] = []
+    for index, clip in enumerate(clips):
+        if clip.sticker in FOOD_ONLY_STICKERS:
+            clips[index] = clip.model_copy(update={"sticker": NEUTRAL_STICKER})
+            fixes.append(f"general_sticker_swapped:clip_{index}")
+    return fixes
+
+
 def _steam_rules(
-    clips: list["VideoClip"], fmt: "VideoFormat", lid_scenes: frozenset[str] = frozenset()
+    clips: list["VideoClip"],
+    fmt: "VideoFormat",
+    lid_scenes: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Steam that may not stay is removed from `clips` (in place); returns the fix codes.
 
@@ -523,6 +574,7 @@ def apply_house_rules(
     fps: int | None = None,
     scene_facts: "Mapping[str, SceneCutFacts] | None" = None,
     keep_transitions: frozenset[int] = frozenset(),
+    food_stickers_ok: bool | None = None,
 ) -> tuple["Timeline", list[str]]:
     """`timeline` with the house rules applied, and the list of what changed (`code:clip_<i>`,
     clips by their index in the video track). Nothing to change: the same timeline and [].
@@ -563,7 +615,10 @@ def apply_house_rules(
 
     `keep_strong` (clip indexes, the editor passes the transitions the person just set): when more
     than MAX_STRONG_TRANSITIONS strong transitions are left, these stay and the other strong ones
-    (the farthest from them first) are the ones softened, instead of the later ones in time."""
+    (the farthest from them first) are the ones softened, instead of the later ones in time.
+
+    `food_stickers_ok` (None: read from the settings): False swaps the stickers of the food
+    trade (yum, drool) for a neutral one (`general_sticker_swapped:clip_<i>`)."""
     fixes: list[str] = []
     total = timeline.duration_ms  # the length of the clips; a trim of the cut fixes shortens it
     texts, animation_fixes = _text_animation_rules(timeline.tracks.text, fmt)
@@ -637,6 +692,9 @@ def apply_house_rules(
         if kept:
             kept_big_at = clip.timeline_in_ms
         clips[index] = clip
+    fixes += _general_sticker_rules(
+        clips, food_stickers_allowed() if food_stickers_ok is None else food_stickers_ok
+    )
     fixes += _sticker_rules(clips, fmt)
     fixes += _steam_rules(clips, fmt, lid_scenes)
     fixes += _glass_tag_rules(clips, fmt, dish_names_by_clip(timeline))
@@ -716,6 +774,7 @@ def apply_house_rules(
         DEFAULT_DISSOLVE_MS,
         DEFAULT_FPS,
         DEFAULT_LONG_DISSOLVE_MS,
+        known_footage,
         retime_texts,
     )
 
@@ -730,6 +789,7 @@ def apply_house_rules(
             DEFAULT_LONG_DISSOLVE_MS if long_dissolve_ms is None else long_dissolve_ms
         ),
         fps=DEFAULT_FPS if fps is None else fps,
+        footage=None if scene_facts is None else known_footage(scene_facts),
     )
     fixes += [code for code in timing_fixes if code not in fixes]
     if not fixes:

@@ -384,6 +384,7 @@ export const TEXT_ANIMATION_LABELS: Record<string, string> = {
   slam: "Chữ dập",
   marker: "Khối màu quét",
   punch: "Mở đầu phóng mạnh",
+  stack_ghost: "Xếp từng từ + bóng mờ",
 };
 
 export const MOTION_LABELS: Record<string, string> = {
@@ -529,7 +530,7 @@ export function effectLabel(labels: Record<string, string>, value: unknown): str
   return typeof value === "string" && Object.hasOwn(labels, value) ? labels[value] : null;
 }
 
-/* Tên 25 chuyển cảnh (nguồn: dieu-phoi/giai-doan-b/nhan-B.md mục C). Mã là chuỗi mở: mã lạ rơi về nhãn chung. */
+/* Tên 26 chuyển cảnh (nguồn: the design notes mục C). Mã là chuỗi mở: mã lạ rơi về nhãn chung. */
 export const TRANSITION_LABELS: Record<string, string> = {
   cut: "Cắt thẳng",
   match_cut: "Cắt nối nhịp",
@@ -537,7 +538,8 @@ export const TRANSITION_LABELS: Record<string, string> = {
   fade_black: "Tối dần rồi sáng",
   blur: "Nhoè rồi rõ",
   slide: "Trượt ngang",
-  zoom: "Phóng chuyển cảnh",
+  zoom: "Zoom nhẹ",
+  zoom_strong: "Zoom mạnh",
   slide_right: "Trượt sang phải",
   slide_up: "Trượt lên trên",
   slide_down: "Trượt xuống dưới",
@@ -568,7 +570,8 @@ export const TRANSITION_DESCRIPTIONS: Record<string, string> = {
   fade_black: "Hình tối xuống nền đen rồi mở sang cảnh mới.",
   blur: "Cảnh mờ nhoè nhẹ rồi rõ dần sang cảnh sau.",
   slide: "Cảnh mới trượt ngang qua để thay cảnh cũ.",
-  zoom: "Phóng to nhanh vào khung hình để sang cảnh mới.",
+  zoom: "Phóng nhẹ vào khung hình, êm sang cảnh mới.",
+  zoom_strong: "Phóng mạnh vào khung hình, dồn nhịp sang cảnh mới.",
   slide_right: "Cảnh mới trượt sang phải để thế chỗ cảnh cũ.",
   slide_up: "Cảnh mới đẩy từ dưới lên thay cảnh cũ.",
   slide_down: "Cảnh mới trượt từ trên xuống thay cảnh cũ.",

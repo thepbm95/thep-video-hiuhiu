@@ -56,7 +56,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, tzinfo
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 import psutil
@@ -257,7 +257,12 @@ def _kill_tree(process: subprocess.Popen[bytes]) -> None:
     psutil.wait_procs(procs, timeout=_KILL_WAIT_S)
 
 
-def image_listing(copies: Sequence[Path], scene_ids: Sequence[str] = ()) -> str:
+# What the prompt carries before the listing of the keyframe copies (planning/effect_prompt.py
+# counts the prompt's budget with the same text).
+IMAGE_LISTING_HEADER = "\n\nẢnh keyframe (đọc bằng công cụ Read, theo số thứ tự):\n"
+
+
+def image_listing(copies: Sequence[PurePath], scene_ids: Sequence[str] = ()) -> str:
     """One line per keyframe copy, "ảnh N = cảnh S: <path>". N is the image's place in the
     request (its copy is named keyframe_NN.jpg), so an unreadable image leaves a gap instead of
     shifting the others. Without scene ids the "= cảnh S" part is left out."""
@@ -268,6 +273,20 @@ def image_listing(copies: Sequence[Path], scene_ids: Sequence[str] = ()) -> str:
         label = f"ảnh {number} = cảnh {scene}" if scene else f"ảnh {number}"
         lines.append(f"{label}: {copy}")
     return "\n".join(lines)
+
+
+def final_user_prompt(
+    prompt: str,
+    copies: Sequence[PurePath],
+    scene_ids: Sequence[str] = (),
+    header: str = IMAGE_LISTING_HEADER,
+) -> str:
+    """The text the model reads: `prompt`, then (with images) `header` and the listing of the
+    copies' paths. A pure function: `complete_json` and the prompt-budget test
+    (tests/unit/planning/test_prompt_budget.py) both call it, the test with fixed paths."""
+    if not copies:
+        return prompt
+    return prompt + header + image_listing(copies, scene_ids)
 
 
 def prepare_images(paths: tuple[Path, ...], workdir: Path, max_px: int) -> list[Path]:
@@ -638,10 +657,7 @@ class ClaudeCliClient:
         with tempfile.TemporaryDirectory(prefix="vian-claude-") as tmp:
             workdir = Path(tmp).resolve()
             images = prepare_images(request.images, workdir, self._settings.claude_image_max_px)
-            prompt = request.prompt
-            if images:
-                listing = image_listing(images, request.image_scenes)
-                prompt += "\n\nẢnh keyframe (đọc bằng công cụ Read, theo số thứ tự):\n" + listing
+            prompt = final_user_prompt(request.prompt, images, request.image_scenes)
             argv = self.build_argv(executable, request, workdir, len(images))
             if os.name == "nt" and len(subprocess.list2cmdline(argv)) > WINDOWS_ARGV_LIMIT:
                 raise ClaudeTerminalError("Claude CLI arguments exceed the Windows limit")

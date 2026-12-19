@@ -40,6 +40,11 @@ __all__ = [
     "build_prompt",
     "job_data",
     "match_verified_dish",
+    "RETIRED_LABEL",
+    "RETIRED_MESSAGE",
+    "RETIRED_SITUATIONS",
+    "FlowTemplateRetired",
+    "label_of",
     "situation_of",
 ]
 
@@ -75,11 +80,30 @@ class FlowSpecError(ValueError):
     """The package cannot be made; the message is in Vietnamese and safe to show."""
 
 
+class FlowTemplateRetired(FlowSpecError):
+    """A package was asked for with the key of a template that was taken away."""
+
+
+# Keys of templates taken away. A package made with one is still read (stored as it was, the
+# label shown is RETIRED_LABEL); no new package is made with it.
+RETIRED_SITUATIONS: frozenset[str] = frozenset({"hoi_nong_boc"})  # the user dropped steam
+RETIRED_LABEL = "Mẫu đã bỏ"
+RETIRED_MESSAGE = "Mẫu Flow này đã bỏ, hãy chọn một mẫu khác trong danh sách."
+
+
 def situation_of(key: str) -> Situation:
     for situation in SITUATIONS:
         if situation.key == key:
             return situation
+    if key in RETIRED_SITUATIONS:
+        raise FlowTemplateRetired(RETIRED_MESSAGE)
     raise FlowSpecError("Tình huống Flow này không có trong danh sách.")
+
+
+def label_of(key: str, stored_label: str) -> str:
+    """The label to show for a stored package: its own while the template exists, else
+    RETIRED_LABEL (a package made with a taken-away template is still listed and set aside)."""
+    return stored_label if any(s.key == key for s in SITUATIONS) else RETIRED_LABEL
 
 
 def _norm(text: str) -> str:

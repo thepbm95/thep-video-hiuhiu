@@ -253,7 +253,7 @@ describe("popover chuyển cảnh trên dải cảnh", () => {
     fireEvent.click(within(box).getByRole("button", { name: "Áp dụng" }));
     expect(await within(box).findByText("Chưa đổi được chuyển cảnh. Bấm thử lại.")).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Thay đổi chuyển cảnh" })).not.toBeInTheDocument();
-    expect(diamonds()[1]).toHaveTextContent("Phóng chuyển cảnh");
+    expect(diamonds()[1]).toHaveTextContent("Zoom nhẹ");
   });
 
   it("áp dụng lỗi có câu tiếng Việt của server thì hiện đúng câu đó", async () => {

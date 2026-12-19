@@ -24,6 +24,7 @@ from vian_studio.planning.schemas import (
     timeline_warnings,
     validate_output,
 )
+from vian_studio.planning.timeline_edit import is_strong
 
 SCENES = make_bounds(40, length_ms=6000)
 Edit = Callable[[dict[str, Any]], None]
@@ -476,6 +477,25 @@ def test_five_strong_transitions_where_dissolve_is_not_allowed_become_cuts() -> 
         "strong_transition_softened:clip_4",
     ]
     assert kinds(timeline) == ["slide_right", "slide_up", "cut", "cut", "cut", "cut", "cut"]
+
+
+def test_zoom_and_zoom_strong_both_count_as_strong_transitions() -> None:
+    assert is_strong("zoom") and is_strong("zoom_strong")
+    assert "zoom" not in SOFT_TRANSITIONS and "zoom_strong" not in SOFT_TRANSITIONS
+
+
+def test_zoom_zoom_strong_and_a_third_strong_one_soften_the_third() -> None:
+    draft = top3_with("zoom", "zoom_strong", "slide_right", "cut", "cut", "cut", "cut")
+    timeline, fixes = run(draft, "top3")
+    assert fixes == ["strong_transition_softened:clip_2"]
+    assert kinds(timeline)[:3] == ["zoom", "zoom_strong", "cut"]
+
+
+def test_two_zoom_strong_make_the_two_and_a_zoom_after_them_is_softened() -> None:
+    draft = top3_with("zoom_strong", "cut", "zoom_strong", "cut", "zoom", "cut", "cut")
+    timeline, fixes = run(draft, "top3")
+    assert fixes == ["strong_transition_softened:clip_4"]
+    assert kinds(timeline)[:5] == ["zoom_strong", "cut", "zoom_strong", "cut", "cut"]
 
 
 def test_two_strong_transitions_are_left_alone() -> None:

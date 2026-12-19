@@ -12,14 +12,13 @@ from typing import Any
 import pytest
 
 from vian_studio.planning.derive import timeline_answer_schema
-from vian_studio.planning.effects import MAX_GLASS_TAGS
+from vian_studio.planning.effects import MAX_GLASS_TAGS, SOFT_TRANSITIONS
 from vian_studio.planning.formats import FORMATS
 from vian_studio.planning.prompts import (
     EFFECT_RULES,
     GLASS_TAG_TEXT,
     LOOK_TEXT,
     MOTION_TEXT,
-    STEAM_TEXT,
     TRANSITION_TEXT,
     effects_text,
 )
@@ -100,7 +99,10 @@ def test_every_new_effect_is_named_in_the_rules() -> None:
 
 
 def test_the_rules_say_the_new_transitions_are_strong_and_the_big_motions_are_big() -> None:
-    assert "đều là chuyển cảnh mạnh" in EFFECT_RULES
+    # "strong" is defined once, by what is NOT soft (the "Tiết chế" rule), not repeated per list
+    assert "mọi kiểu trừ" in EFFECT_RULES and "đều là chuyển cảnh mạnh" not in EFFECT_RULES
+    for strong in ("whip", "flash_hit", "spin", "zoom_through", "split_curtain", "cube_flip"):
+        assert strong in EFFECT_RULES and strong not in SOFT_TRANSITIONS
     assert "speed_ramp, boomerang, shutter" in EFFECT_RULES
 
 
@@ -109,7 +111,7 @@ def test_glass_tag_is_offered_for_a_verified_dish_only_and_steam_is_not_offered(
     glass = next(ln for ln in text.split("\n") if GLASS_TAG_TEXT in ln)
     assert "dish_name" in glass and "scene_text" in glass
     assert f"tối đa {MAX_GLASS_TAGS} clip" in glass
-    assert STEAM_TEXT not in text and "steam" not in (text + EFFECT_RULES).lower()
+    assert "steam" not in (text + EFFECT_RULES).lower()
 
 
 def _clip_properties(schema: dict[str, Any]) -> dict[str, Any]:

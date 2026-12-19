@@ -20,7 +20,8 @@
               "karaoke",
               "slam",
               "marker",
-              "punch"
+              "punch",
+              "stack_ghost"
             ],
             "title": "Animation",
             "type": "string"
@@ -451,7 +452,8 @@
               "karaoke",
               "slam",
               "marker",
-              "punch"
+              "punch",
+              "stack_ghost"
             ],
             "title": "Id",
             "type": "string"
@@ -1372,6 +1374,119 @@
           "review_id"
         ],
         "title": "DecisionOut",
+        "type": "object"
+      },
+      "DetectorTermsOut": {
+        "properties": {
+          "catalog_changed": {
+            "default": false,
+            "title": "Catalog Changed",
+            "type": "boolean"
+          },
+          "catalog_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Hash"
+          },
+          "composed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composed At"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "filtered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "industry": {
+            "title": "Industry",
+            "type": "string"
+          },
+          "max_terms": {
+            "title": "Max Terms",
+            "type": "integer"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "min_score_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score Note"
+          },
+          "regions_version": {
+            "title": "Regions Version",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale_scenes": {
+            "title": "Stale Scenes",
+            "type": "integer"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/TermOut"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "industry",
+          "editable",
+          "terms",
+          "source",
+          "max_terms",
+          "regions_version",
+          "stale_scenes"
+        ],
+        "title": "DetectorTermsOut",
         "type": "object"
       },
       "DishClipDetail": {
@@ -2674,6 +2789,53 @@
         "title": "FieldChange",
         "type": "object"
       },
+      "FilterOut": {
+        "description": "What the check dropped or added to a list that was sent (PUT).",
+        "properties": {
+          "abstract": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Abstract",
+            "type": "array"
+          },
+          "added": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "cut": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cut",
+            "type": "array"
+          },
+          "duplicate": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicate",
+            "type": "array"
+          },
+          "invalid": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Invalid",
+            "type": "array"
+          }
+        },
+        "title": "FilterOut",
+        "type": "object"
+      },
       "FlowFrame": {
         "additionalProperties": false,
         "description": "One real picture: the n-th keyframe (1-based) of a scene in the library, and the file it\nwas copied to inside the package.",
@@ -3416,6 +3578,7 @@
                   "fade_black",
                   "slide",
                   "zoom",
+                  "zoom_strong",
                   "slide_right",
                   "slide_up",
                   "slide_down",
@@ -3701,6 +3864,19 @@
         "title": "JobStatusCountsOut",
         "type": "object"
       },
+      "KnowledgeState": {
+        "additionalProperties": false,
+        "description": "Where the project knowledge file is. Whether it is approved is NOT here (see\n`approve_knowledge`): `approved` and `approved_sha256` of an old file or an input are dropped.",
+        "properties": {
+          "path": {
+            "default": "kien-thuc-du-an.json",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "title": "KnowledgeState",
+        "type": "object"
+      },
       "LayoutProblemOut": {
         "properties": {
           "code": {
@@ -3788,6 +3964,47 @@
           }
         },
         "title": "LayoutQuery",
+        "type": "object"
+      },
+      "LibraryWarningOut": {
+        "description": "A warning about the whole clip library, not one clip. `regions_low_main`: the detector\nfound no main object in half the scenes or more (`share` of `scenes`). `no_catalog`,\n`ai_failed`, `ai_unusable`: the detector is still asking the default word list (\"mặc định an\ntoàn\") because the AI has not written the project's own; these carry no share or scene count\n(both null). Both kinds can be present together.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "LibraryWarningOut",
         "type": "object"
       },
       "Lineage": {
@@ -4742,6 +4959,294 @@
           "y"
         ],
         "title": "Point",
+        "type": "object"
+      },
+      "ProfileProblem": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ProfileProblem",
+        "type": "object"
+      },
+      "ProjectProfile": {
+        "additionalProperties": false,
+        "description": "What one install is for. Every field has a default; none is invented.",
+        "properties": {
+          "ai_provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude",
+                  "codex",
+                  "agy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Provider"
+          },
+          "brand_colors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Brand Colors",
+            "type": "array"
+          },
+          "catalog_path": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Catalog Path",
+            "type": "string"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Channels",
+            "type": "array"
+          },
+          "clips_dir": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Clips Dir",
+            "type": "string"
+          },
+          "ghi_chu": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Ghi Chu",
+            "type": "string"
+          },
+          "house_rules_path": {
+            "default": "",
+            "maxLength": 300,
+            "title": "House Rules Path",
+            "type": "string"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "enum": [
+                  "food",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "industry_description": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Industry Description",
+            "type": "string"
+          },
+          "knowledge": {
+            "$ref": "#/components/schemas/KnowledgeState"
+          },
+          "logo_path": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Logo Path",
+            "type": "string"
+          },
+          "missing_at_source": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Missing At Source",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "scan_library": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Library"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "thresholds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "maxProperties": 50,
+            "title": "Thresholds",
+            "type": "object"
+          },
+          "video_goals": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Video Goals",
+            "type": "array"
+          },
+          "voice": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "title": "ProjectProfile",
+        "type": "object"
+      },
+      "ProjectView": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "exists": {
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "industry_in_force": {
+            "enum": [
+              "food",
+              "general"
+            ],
+            "title": "Industry In Force",
+            "type": "string"
+          },
+          "industry_source": {
+            "enum": [
+              "env",
+              "profile",
+              "default"
+            ],
+            "title": "Industry Source",
+            "type": "string"
+          },
+          "knowledge_status": {
+            "default": "chua-co",
+            "enum": [
+              "chua-co",
+              "cho-duyet",
+              "da-duyet",
+              "da-sua"
+            ],
+            "title": "Knowledge Status",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProjectProfile"
+          },
+          "restart_needed": {
+            "default": false,
+            "title": "Restart Needed",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileProblem"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "exists",
+          "industry_in_force",
+          "industry_source"
+        ],
+        "title": "ProjectView",
+        "type": "object"
+      },
+      "QuestionOut": {
+        "properties": {
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "choice",
+              "bool",
+              "list",
+              "colors"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "prompt",
+          "kind",
+          "choices",
+          "required",
+          "hint"
+        ],
+        "title": "QuestionOut",
         "type": "object"
       },
       "RemoveSceneOp": {
@@ -5822,6 +6327,43 @@
             ],
             "title": "Expires At"
           },
+          "industry": {
+            "anyOf": [
+              {
+                "enum": [
+                  "food",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "seg_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seg Enabled"
+          },
+          "seg_notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seg Notice"
+          },
           "user_id": {
             "anyOf": [
               {
@@ -6008,6 +6550,7 @@
               "fade_black",
               "slide",
               "zoom",
+              "zoom_strong",
               "slide_right",
               "slide_up",
               "slide_down",
@@ -6647,6 +7190,14 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LibraryWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -7274,6 +7825,98 @@
         "title": "Suggestions3dOut",
         "type": "object"
       },
+      "TermBody": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "default": "main",
+            "enum": [
+              "main",
+              "round",
+              "person"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "title": "TermBody",
+        "type": "object"
+      },
+      "TermOut": {
+        "additionalProperties": false,
+        "description": "A word of the list as the detector uses it. `min_score` is the score a box needs to be\nkept: the real floor of this word (an object 0,25 or the global floor when higher, a face 0,12,\na person 0,25, or the floor the user approved), `min_score_source` says whether it is a\n\"default\" (mặc định an toàn, not measured on this project's clips) or \"approved\". Null for\nfood (its own floors are in the restaurant pack).",
+        "properties": {
+          "min_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "min_score_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "approved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score Source"
+          },
+          "role": {
+            "default": "main",
+            "enum": [
+              "main",
+              "round",
+              "person"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "title": "TermOut",
+        "type": "object"
+      },
+      "TermsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/TermBody"
+            },
+            "title": "Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "title": "TermsIn",
+        "type": "object"
+      },
       "TextChange": {
         "properties": {
           "after": {
@@ -7360,7 +8003,7 @@
       },
       "TextPatch": {
         "additionalProperties": false,
-        "description": "One text of the video (by its index in the text track). A field that is left out stays;\n`placement`, `look` and `accent` set to null go back to the style's own. `animation` (how the\ntext appears) is one of the format's own (`fmt.allowed_animations`); null or left out keeps it.\n`highlight_text` is the phrase \"highlight\" (or \"marker\") colours.",
+        "description": "One text of the video (by its index in the text track). A field that is left out stays;\n`placement`, `look` and `accent` set to null go back to the style's own. `animation` (how the\ntext appears) is one of the format's own (`fmt.editor_animations`); null or left out keeps it.\n`highlight_text` is the phrase \"highlight\" (or \"marker\") colours.",
         "properties": {
           "accent": {
             "anyOf": [
@@ -7396,7 +8039,8 @@
                   "karaoke",
                   "slam",
                   "marker",
-                  "punch"
+                  "punch",
+                  "stack_ghost"
                 ],
                 "type": "string"
               },
@@ -7459,7 +8103,14 @@
                   "28",
                   "29",
                   "30",
-                  "31"
+                  "31",
+                  "m1",
+                  "m2",
+                  "m6",
+                  "m7",
+                  "m8",
+                  "m9",
+                  "m12"
                 ],
                 "type": "string"
               },
@@ -8252,6 +8903,7 @@
               "fade_black",
               "slide",
               "zoom",
+              "zoom_strong",
               "slide_right",
               "slide_up",
               "slide_down",
@@ -8508,6 +9160,24 @@
           "has_sample"
         ],
         "title": "VoiceOut",
+        "type": "object"
+      },
+      "WarningOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "WarningOut",
         "type": "object"
       },
       "vian_studio__api__routes__claims__ApproveIn": {
@@ -9710,6 +10380,88 @@
         "summary": "Put Suggestion Use",
         "tags": [
           "storyboard"
+        ]
+      }
+    },
+    "/api/detector-terms": {
+      "get": {
+        "operationId": "detector-terms_get_detector_terms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectorTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Detector Terms",
+        "tags": [
+          "detector-terms"
+        ]
+      },
+      "put": {
+        "operationId": "detector-terms_put_detector_terms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectorTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Detector Terms",
+        "tags": [
+          "detector-terms"
+        ]
+      }
+    },
+    "/api/detector-terms/compose": {
+      "post": {
+        "description": "Ask the AI again for the catalog now approved (one call). An error of the AI, or no AI tool\non this machine, is not an error here: the list falls back to the default (or a person's list\nstays) and the response carries the warning. The industry is checked first (409 for food).\n\nA composition that does not produce a new list has a warning of its own (`compose_*`): the\nAI failed and the person's list stays, there was no catalog to compose from, or the list or\nthe catalog changed while the AI was thinking and its answer was dropped.",
+        "operationId": "detector-terms_compose_detector_terms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectorTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Compose Detector Terms",
+        "tags": [
+          "detector-terms"
         ]
       }
     },
@@ -11127,6 +11879,113 @@
         "summary": "Retire Music",
         "tags": [
           "music"
+        ]
+      }
+    },
+    "/api/project": {
+      "get": {
+        "operationId": "project_get_project",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Project",
+        "tags": [
+          "project"
+        ]
+      },
+      "put": {
+        "operationId": "project_save_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Project",
+        "tags": [
+          "project"
+        ]
+      }
+    },
+    "/api/project/knowledge/approve": {
+      "post": {
+        "description": "Approve the knowledge file as it is now. The server records its path and sha256 apart from\nthe profile; a changed or missing file is no longer approved.",
+        "operationId": "project_approve_project_knowledge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Approve Project Knowledge",
+        "tags": [
+          "project"
+        ]
+      }
+    },
+    "/api/project/questions": {
+      "get": {
+        "operationId": "project_get_project_questions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionOut"
+                  },
+                  "title": "Response Project Get Project Questions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Project Questions",
+        "tags": [
+          "project"
         ]
       }
     },

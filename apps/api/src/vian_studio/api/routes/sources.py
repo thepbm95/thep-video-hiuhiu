@@ -30,7 +30,9 @@ from vian_studio.db import search_fold, search_folded
 from vian_studio.domain.enums import ConceptStatus, JobKind, SourceOrigin, SourceStatus
 from vian_studio.feedback_events.schemas import FeedbackEventIn
 from vian_studio.feedback_events.service import record_feedback_event
+from vian_studio.intelligence.detector_terms import effective_term_set, library_warnings
 from vian_studio.intelligence.eligibility import READY_SOURCE_STATUSES
+from vian_studio.intelligence.regions import regions_version
 from vian_studio.intelligence.scene_dishes import verified_dishes_by_scene
 from vian_studio.intelligence.scene_search import SceneFilters
 from vian_studio.models import Concept, FeedbackEvent, Scene, SourceVideo
@@ -102,11 +104,25 @@ class SourceDetail(SourceOut):
     scenes: list[SceneOut]
 
 
+class LibraryWarningOut(BaseModel):
+    """A warning about the whole clip library, not one clip. `regions_low_main`: the detector
+    found no main object in half the scenes or more (`share` of `scenes`). `no_catalog`,
+    `ai_failed`, `ai_unusable`: the detector is still asking the default word list ("mặc định an
+    toàn") because the AI has not written the project's own; these carry no share or scene count
+    (both null). Both kinds can be present together."""
+
+    code: str
+    message: str
+    share: float | None = None
+    scenes: int | None = None
+
+
 class SourcePage(BaseModel):
     items: list[SourceOut]
     total: int
     limit: int
     offset: int
+    warnings: list[LibraryWarningOut] = []
 
 
 class SceneHitOut(BaseModel):
@@ -619,6 +635,7 @@ def make_animated_scene(
 @router.get("/sources", response_model=SourcePage)
 def list_sources(
     factory: FactoryDep,
+    settings: SettingsDep,
     status: SourceStatus | None = None,
     # Only clips whose analysis finished and that have scenes ("Tự chọn clip").
     ready: bool = False,
@@ -667,12 +684,20 @@ def list_sources(
             .offset(offset)
         ).all()
         thumbs = _thumbnails(session, [row.id for row, _ in rows])
-        return SourcePage(
+        page = SourcePage(
             items=[_source_out(row, int(n), thumbs.get(row.id)) for row, n in rows],
             total=int(session.scalar(count) or 0),
             limit=limit,
             offset=offset,
         )
+    if settings.industry == "general":
+        page.warnings = [
+            LibraryWarningOut(**w)
+            for w in library_warnings(
+                factory, regions_version(settings, factory), effective_term_set(factory)
+            )
+        ]
+    return page
 
 
 @router.get("/sources/{source_id}", response_model=SourceDetail)

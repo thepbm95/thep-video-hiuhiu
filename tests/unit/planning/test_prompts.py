@@ -16,7 +16,9 @@ from vian_studio.planning.prompts import (
     QC_PROMPT_VERSION,
     SYSTEM_PROMPT,
     TIMELINE_PROMPT_VERSION,
+    TRANSITION_TEXT,
     VERIFIED_DISHES_RULE,
+    ZOOM_PAIR_TEXT,
     AudioPolicyNote,
     ConceptRequest,
     EditorialQcRequest,
@@ -28,6 +30,7 @@ from vian_studio.planning.prompts import (
     render_concept_prompt,
     render_qc_prompt,
     render_timeline_prompt,
+    storyboard_allow_text,
 )
 from vian_studio.planning.schemas import MAX_HOOK_WORDS, ConceptDraft
 from vian_studio.planning.service import ClaudePlanner
@@ -102,8 +105,8 @@ def test_muted_policy_without_music_bed_says_so() -> None:
 def test_prompt_versions_were_bumped_for_video_formats() -> None:
     # Bumped again for video effects (2026-11-07); the concept prompt once more for the reason.
     assert CONCEPT_PROMPT_VERSION == "concept-v8"
-    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
-    assert QC_PROMPT_VERSION == "editorial-qc-v2"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v21"
+    assert QC_PROMPT_VERSION == "editorial-qc-v3"  # bumped once (live: v2)
 
 
 # The rule was 332 characters before owner-confirmed dishes (timeline-v15): it names the new source
@@ -155,6 +158,7 @@ def test_every_format_tells_exactly_the_transitions_its_validator_allows() -> No
         "fade_black",
         "slide",
         "zoom",
+        "zoom_strong",
         "slide_right",
         "slide_up",
         "slide_down",
@@ -182,6 +186,32 @@ def test_every_format_tells_exactly_the_transitions_its_validator_allows() -> No
         named = {name for name in every if re.search(rf"(?<![a-z_]){name} \(", line)}
         assert named == set(fmt.transitions), fmt.key
     assert "zoom" not in format_rules_text(FORMATS["story"])
+
+
+def test_the_two_zoom_lines_say_when_each_is_used_in_a_few_words() -> None:
+    """One short line each, next to the other transitions; no fixed text or dish word."""
+    gentle, strong = TRANSITION_TEXT["zoom"], TRANSITION_TEXT["zoom_strong"]
+    assert gentle.startswith("zoom (") and strong.startswith("zoom_strong (")
+    assert "nhẹ" in gentle and "êm" in gentle and "cùng món" in gentle and "tiến lại gần" in gentle
+    assert "mạnh" in strong and "lộ món chính" in strong and "nhịp gấp" in strong
+    for text in (gentle, strong):
+        assert text.endswith(")") and len(text.split()) <= 20 and "," not in text
+    for key in ("top3", "fast_montage"):
+        line = next(
+            ln
+            for ln in format_rules_text(FORMATS[key]).splitlines()
+            if "transition_out chỉ dùng" in ln
+        )
+        # where both are allowed they are ONE entry (the prompt ceiling has no room for two)
+        assert ZOOM_PAIR_TEXT in line and gentle not in line and strong not in line, key
+        assert line.count("zoom_strong (") == 1 and line.count("zoom (") == 1, key
+    for word in ("êm cùng món", "tiến gần", "lộ món chính", "nhịp gấp"):
+        assert word in ZOOM_PAIR_TEXT
+    assert ZOOM_PAIR_TEXT.startswith("zoom (") and "/zoom_strong (" in ZOOM_PAIR_TEXT
+    board = storyboard_allow_text(FORMATS["top3"])
+    assert board.count(ZOOM_PAIR_TEXT) == 1 and "zoom_strong (" in board and gentle not in board
+    for key in ("story", "space", "slow_closeup", "kitchen", "guest_pov"):
+        assert "zoom_strong" not in format_rules_text(FORMATS[key]), key
 
 
 def test_a_timeline_prompt_without_a_format_uses_the_pillar_formula() -> None:
@@ -448,5 +478,5 @@ def test_the_keyframes_are_not_a_data_block_and_each_listed_image_names_its_scen
     request = _timeline_request(images=(("s1", Path("keyframe_01.webp")),))
     prompt = render_timeline_prompt(request)
     assert "<<<DATA name=keyframes>>>" not in prompt
-    assert "ảnh N = cảnh S" in prompt
+    assert "Mỗi ảnh ở cuối prompt" in prompt  # the listing says "ảnh N = cảnh S" per image
     assert "ảnh N = cảnh S" in SYSTEM_PROMPT

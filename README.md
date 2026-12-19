@@ -126,6 +126,16 @@ Chuyển cảnh hoà tan (dissolve) giờ dài ~1 s (chồng tối đa 1/3 clip 
 
 Thêm tài liệu và công cụ phụ (không nằm trong quy trình dựng): `docs/so-hieu-ung.md` (sổ hiệu ứng: nên dùng khi nào, tránh khi nào, trần mỗi video), `tools/hieu-ung-thu/` (script thử hiệu ứng, thử nghiệm, chưa vào studio) và `tools/catalog/` (lập catalog kho clip ra Excel).
 
+### Cập nhật lớn: kiểu chữ mới, hồ sơ dự án, bộ lập hiệu ứng, tách nền tuỳ chọn
+Không có migration mới (schema vẫn dừng ở 0011): tắt studio, cập nhật mã, mở lại.
+
+- 13 kiểu chữ mới (tiêu đề trộn font, chồng chữ, chữ cung, bay vào mờ nét, tiêu đề chuyển màu có tia sáng, chữ rải rác, hình trong đám mây...), tự đặt chỗ theo vùng trống của khung hình, nền mờ dưới chữ khi cảnh sáng; kiểu 4 và 5 (chữ dán từ khung đứng hình, chữ nằm sau vật) cần tách nền.
+- Tách nền (BiRefNet General Lite qua rembg) **tắt mặc định** (`VIAN_SEG_ENABLED=false`) và không kèm trọng số: bật bằng `uv sync --inexact --extra ml --extra seg` rồi `VIAN_SEG_ENABLED=true`; xem `docs/models-birefnet.md` (giấy phép, RAM cần ~8 GB trống) và `NOTICE`.
+- Ngành của dự án (`VIAN_INDUSTRY`): `.env.example` của gói này đặt `general` (lời lẽ cho mọi sản phẩm hay thương hiệu); `food` là lời lẽ quán ăn.
+- Hồ sơ dự án `du-an.json` (mẫu: `du-an.mau.json`; hỏi đáp: `uv run python -m vian_studio.project_setup`; màn Cài đặt và `GET/PUT /api/project`): ngành, kênh, màu thương hiệu, ngưỡng, kiến thức dự án; không ghi khoá hay mật khẩu vào đó. Danh sách từ dò vật theo từng dự án.
+- Bộ lập hiệu ứng theo cảnh (bảng khả thi, kiểm chữ, cổng kiến thức dự án; tắt khi chưa có sổ hiệu ứng), chuyển cảnh `zoom` / `zoom_strong`, chữ bóng ma xếp lớp (`stack_ghost`), kiểu thẻ menu (hình dừng ở một mục); mẫu Flow hơi nóng đã bỏ hẳn.
+- Font Dancing Script (OFL) kèm trong gói, xem `docs/fonts-dancingscript.md`; hai tài liệu mới: `docs/cach-xay-dung-kich-ban.md` (cách xây dựng kịch bản) và `docs/chon-font-chu.md` (chọn font chữ).
+
 ---
 
 ## 5. Cấu trúc thư mục

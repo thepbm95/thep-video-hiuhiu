@@ -24,12 +24,14 @@ from vian_studio.api.schemas import JobOut
 from vian_studio.domain.enums import ConceptStatus, ContentPillar, JobKind, JobStatus
 from vian_studio.feedback_events.schemas import FeedbackEventIn
 from vian_studio.feedback_events.service import record_feedback_event
+from vian_studio.industry import flow_allowed
 from vian_studio.models import Concept, FeedbackEvent, Job, Scene
 from vian_studio.models.base import utcnow
 from vian_studio.planning.animated_attach import apply_to_board
 from vian_studio.planning.formats import format_of
 from vian_studio.planning.schemas import (
     MAX_STORYBOARD_SHOTS,
+    THREEJS_OFF,
     StoryboardDraft,
     split_concept_data,
 )
@@ -368,7 +370,8 @@ def coverage_view(extras: dict[str, Any]) -> StoryboardCoverageOut | None:
         return None
     if coverage.ok:
         return coverage
-    return coverage.model_copy(update={"offers": list(COVERAGE_OFFERS)})
+    offers = [o for o in COVERAGE_OFFERS if o.action != "flow" or flow_allowed()]
+    return coverage.model_copy(update={"offers": offers})
 
 
 def coverage_summary(data: Any) -> tuple[bool | None, int | None]:
@@ -685,6 +688,11 @@ def put_suggestion_use(
         if suggestion_index >= len(raw_items):
             raise not_found("gợi ý của cảnh này")
         item = raw_items[suggestion_index]
+        if body.used and item.get("kind") == "threejs" and item.get("value") in THREEJS_OFF:
+            raise conflict(
+                "suggestion_retired",
+                "Gợi ý này đã tắt nên không dùng được nữa. Hãy chọn gợi ý khác.",
+            )
         was = bool(item.get("used"))
         state = {"kind": item.get("kind"), "value": item.get("value")}
         target = f"suggestion:shot{shot_index}:{suggestion_index}"

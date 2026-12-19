@@ -25,7 +25,8 @@ GLOSSARY: dict[str, tuple[str, str, str]] = {
     "fade_black": ("Tối dần rồi sáng", "Nhẹ", "Hình tối xuống nền đen rồi mở sang cảnh mới."),
     "blur": ("Nhoè rồi rõ", "Nhẹ", "Cảnh mờ nhoè nhẹ rồi rõ dần sang cảnh sau."),
     "slide": ("Trượt ngang", "Mạnh", "Cảnh mới trượt ngang qua để thay cảnh cũ."),
-    "zoom": ("Phóng chuyển cảnh", "Mạnh", "Phóng to nhanh vào khung hình để sang cảnh mới."),
+    "zoom": ("Zoom nhẹ", "Mạnh", "Phóng nhẹ vào khung hình, êm sang cảnh mới."),
+    "zoom_strong": ("Zoom mạnh", "Mạnh", "Phóng mạnh vào khung hình, dồn nhịp sang cảnh mới."),
     "slide_right": ("Trượt sang phải", "Mạnh", "Cảnh mới trượt sang phải để thế chỗ cảnh cũ."),
     "slide_up": ("Trượt lên trên", "Mạnh", "Cảnh mới đẩy từ dưới lên thay cảnh cũ."),
     "slide_down": ("Trượt xuống dưới", "Mạnh", "Cảnh mới trượt từ trên xuống thay cảnh cũ."),
@@ -59,7 +60,7 @@ def entries(body: str) -> list[tuple[str, str]]:
 
 def test_the_glossary_covers_the_whole_catalog() -> None:
     assert set(GLOSSARY) == set(TRANSITION_TEXT)
-    assert len(GLOSSARY) == 25
+    assert len(GLOSSARY) == 26
 
 
 def test_level_in_the_glossary_is_the_soft_list_of_the_house_rules() -> None:

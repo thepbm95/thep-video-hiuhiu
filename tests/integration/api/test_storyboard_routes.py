@@ -47,7 +47,7 @@ def _board(library: Library, *, pending_last: bool = False) -> dict[str, Any]:
             "effect": "zoom_in",
             "transition": "dissolve",
             "duration_ms": 5000,
-            "suggestions": [{"kind": "threejs", "value": "steam3", "reason": "Hơi nóng bay lên"}],
+            "suggestions": [{"kind": "threejs", "value": "carousel", "reason": "Hơi nóng bay lên"}],
         },
         {  # no keyframe_n: the middle keyframe is shown
             "role": "food",
@@ -179,7 +179,7 @@ def test_get_returns_the_shots_with_keyframe_urls_and_unused_suggestions(env: Ap
     assert second["keyframe_url"] == f"/api/media/keyframe-{library.scene_ids[1]}-2"
     assert third["keyframe_url"] == f"/api/media/keyframe-{library.scene_ids[2]}-1"
     assert first["suggestions"] == [
-        {"kind": "threejs", "value": "steam3", "reason": "Hơi nóng bay lên", "used": False}
+        {"kind": "threejs", "value": "carousel", "reason": "Hơi nóng bay lên", "used": False}
     ]
     assert second["suggestions"] == []
     assert (first["look"], first["effect"], first["transition"]) == ("warm", "zoom_in", "dissolve")

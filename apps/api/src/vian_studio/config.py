@@ -2,13 +2,15 @@ import logging
 from datetime import UTC, timedelta, timezone, tzinfo
 from functools import lru_cache
 from pathlib import Path, PureWindowsPath
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, PrivateAttr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from vian_studio.domain.errors import UnsafePathError
+from vian_studio.industry import DEFAULT_INDUSTRY, GENERAL_BRAND_BRIEF, INDUSTRIES, Industry
+from vian_studio.project_profile import ProfileError, ProjectProfile, load_profile
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,9 @@ DEFAULT_PROJECT_NAME = "AI Video Studio"
 # How Google Flow prompts call the place ("the [PLACE] interior"). English, because Flow reads
 # English; a generic default so a prompt never names a brand.
 DEFAULT_FLOW_PLACE = "the restaurant"
+# The least a long dissolve may be (ms) when it is on (`render_long_dissolve_ms` 0 = off): the
+# floor `xfade_cap_ms` already keeps, so a smaller setting could not be drawn as asked.
+LONG_DISSOLVE_FLOOR_MS = 300
 
 # Zones without daylight saving that Windows (no IANA database installed) must still resolve.
 _FIXED_ZONES: dict[str, tzinfo] = {
@@ -77,6 +82,51 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Industry profile (vian_studio/industry.py): "food" = the food wording (default, unchanged),
+    # "general" = the general pack (products and brands instead of dishes and restaurants).
+    # Env VIAN_INDUSTRY. The brand brief and the channel URL of a general install start empty of
+    # restaurant text unless VIAN_BRAND_BRIEF / VIAN_TIKTOK_CHANNEL_URL are set.
+    industry: Industry = DEFAULT_INDUSTRY
+    # The project profile (project_profile.py, du-an.json). Env VIAN_PROJECT_FILE; a relative path
+    # is anchored at the repository root. Unset, or no such file: nothing changes. The industry
+    # comes from, in this order: VIAN_INDUSTRY (environment or .env), then the profile, then
+    # "food". Other fields of the profile are read by the steps that need them
+    # (`load_project_profile`).
+    project_file: Path | None = None
+    # The cut-out text looks (styles 4 and 5, rendering/segmentation.py) are OFF until the user
+    # turns them on: they need the optional extra `seg`. The weights are MIT, but the training data
+    # has non-commercial parts (docs/models-birefnet.md). Env VIAN_SEG_ENABLED. The model file is
+    # downloaded the first time a render needs it, never before.
+    seg_enabled: bool = False
+    # The model runs in a child process (rendering/seg_worker.py): it needs about 6 GB of RAM for a
+    # moment. A batch (the frames one look needs) that takes longer than seg_worker_timeout_s is
+    # killed and the clip is drawn as before (seg_failed). A look is not planned while less than
+    # seg_min_available_gb of RAM is free (seg_low_memory; 0 turns the check off). Env
+    # VIAN_SEG_WORKER_TIMEOUT_S, VIAN_SEG_MIN_AVAILABLE_GB (docs/models-birefnet.md).
+    # Where rembg keeps (and, the first time, downloads) the model: the studio gives it to the child
+    # process as REMBG_HOME, whatever the machine has set. None = data_root/models/rembg. Env
+    # VIAN_SEG_MODEL_DIR.
+    seg_model_dir: Path | None = None
+    seg_worker_timeout_s: float = 600.0
+    seg_min_available_gb: float = 7.0
+    # The effect handbook (hieu_ung.json, lane B8d) the planner may read to choose a text look per
+    # scene (planning/effect_prompt.py). None = no handbook: the prompt is the one without any.
+    # Env VIAN_EFFECT_HANDBOOK.
+    effect_handbook: Path | None = None
+    # The effect book (the effects book): which effects have a use / avoid rule. Read as data, a yes
+    # or no per look (planning/effect_ready.py); a look with no rule is not ready, so None (or a
+    # missing file) offers no look at all. Env VIAN_EFFECT_RULES.
+    effect_rules: Path | None = None
+    # The project knowledge the user approved (B8; planning/knowledge_gate.py). None = none. A
+    # general install without it may only use the safe looks. Env VIAN_PROJECT_KNOWLEDGE_FILE.
+    project_knowledge_file: Path | None = None
+    # A guard against a HUGE timeline prompt, not a limit of the AI (the CLIs read the prompt from
+    # stdin or a file): only above this many characters (the prompt and the keyframe listing) does
+    # the
+    # effect block shrink to its short form (code effect_block_shrunk) or go (effect_block_dropped).
+    # 38,130 of the prompt-budget test is a test budget against swelling, not this. Env
+    # VIAN_RUNTIME_PROMPT_MAX_CHARS.
+    runtime_prompt_max_chars: int = Field(default=120_000, ge=2_000)
     data_root: Path = REPO_ROOT / "data"
     database_url: str = f"{_SQLITE_PREFIX}{(REPO_ROOT / 'data' / 'vian.db').as_posix()}"
     host: str = "127.0.0.1"
@@ -139,9 +189,10 @@ class Settings(BaseSettings):
     # without it (a `steam_skipped` warning), and no format or suggestion offers it.
     render_steam: bool = False
     # The `dissolve` transition alone is drawn longer (about 1 s looks right): at most
-    # this many ms, at most a third of the shorter of the two clips, never under render_dissolve_ms
-    # (a clip too short for that gets the ordinary overlap). Every other xfade keeps
-    # render_dissolve_ms; 300 here gives the dissolve its old length.
+    # this many ms, at most a third of the shorter of the two clips, never under
+    # LONG_DISSOLVE_FLOOR_MS (and at most half of either clip). render_dissolve_ms plays no part in
+    # it: every other xfade keeps render_dissolve_ms; 300 here gives the dissolve its old length.
+    # 0 turns it off; a positive value must be at least LONG_DISSOLVE_FLOOR_MS (validated below).
     render_long_dissolve_ms: int = Field(default=1000, ge=0, le=3000)
     # Owner audio policy (rendering/audio_policy.py): "mute" drops the source clips' audio entirely;
     # render_music_asset_id is the approved music bed used when a plan names none;
@@ -352,7 +403,7 @@ class Settings(BaseSettings):
     planning_format_candidates: int = 3
     # Anti-repetition: drafts shown to Claude, drafts a new one is compared with, and the
     # largest share of its scenes it may take from one of them (else one repair, then a warning).
-    planning_recent_timelines: int = 8
+    planning_recent_timelines: int = 6  # one more than planning_overlap_window
     planning_overlap_window: int = 5
     planning_overlap_max: float = 0.5
     # The planner answers with the compact timeline (beats are role/clips/description, no clip
@@ -385,6 +436,61 @@ class Settings(BaseSettings):
     # Built web UI (`pnpm build` in apps/web) served by the API at `/`. None -> `apps/web/out` of
     # this repository; a missing directory simply means the API runs without the UI.
     web_root: Path | None = None
+    # Where the industry in force came from: "env" (VIAN_INDUSTRY), "profile" or "default".
+    _industry_source: Literal["env", "profile", "default"] = PrivateAttr(default="default")
+
+    @property
+    def industry_source(self) -> Literal["env", "profile", "default"]:
+        return self._industry_source
+
+    @field_validator("industry", mode="before")
+    @classmethod
+    def _known_industry(cls, value: object) -> object:
+        """`VIAN_INDUSTRY=` (blank) is the default; any other word than food/general is refused."""
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if not text:
+                return DEFAULT_INDUSTRY
+            if text not in INDUSTRIES:
+                raise ValueError(
+                    f"VIAN_INDUSTRY must be one of {', '.join(INDUSTRIES)} (got {value!r})"
+                )
+            return text
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_industry_is_not_set(cls, data: Any) -> Any:
+        """`VIAN_INDUSTRY=` (blank) is "not given", so a project profile may still set it."""
+        if isinstance(data, dict) and isinstance(data.get("industry"), str):
+            if not data["industry"].strip():
+                return {key: value for key, value in data.items() if key != "industry"}
+        return data
+
+    @model_validator(mode="after")
+    def _industry_from_profile(self) -> "Settings":
+        """The profile sets the industry only when VIAN_INDUSTRY was not given at all."""
+        if "industry" in self.model_fields_set:
+            self._industry_source = "env"
+            return self
+        try:
+            profile = load_project_profile(self)
+        except ProfileError as exc:
+            raise ValueError(f"project profile ({self.project_file}) is not usable: {exc}") from exc
+        if profile is not None and profile.industry is not None:
+            self.industry = profile.industry
+            self._industry_source = "profile"
+        return self
+
+    @model_validator(mode="after")
+    def _general_defaults(self) -> "Settings":
+        """A general install must not start with the restaurant's brief or TikTok channel."""
+        if self.industry == "general":
+            if "brand_brief" not in self.model_fields_set:
+                self.brand_brief = GENERAL_BRAND_BRIEF
+            if "tiktok_channel_url" not in self.model_fields_set:
+                self.tiktok_channel_url = ""
+        return self
 
     @field_validator("data_root")
     @classmethod
@@ -417,6 +523,7 @@ class Settings(BaseSettings):
         "threejs_node_path",
         "threejs_browser_path",
         "threejs_tools_dir",
+        "project_file",
         mode="before",
     )
     @classmethod
@@ -430,6 +537,17 @@ class Settings(BaseSettings):
         resolve_timezone(value)
         return value
 
+    @field_validator("render_long_dissolve_ms")
+    @classmethod
+    def _long_dissolve_is_off_or_at_least_the_floor(cls, value: int) -> int:
+        """0 turns the long dissolve off (a hard cut); a positive value is the cap on its length and
+        must be at least `LONG_DISSOLVE_FLOOR_MS`: the dissolve is never drawn under that."""
+        if value != 0 and value < LONG_DISSOLVE_FLOOR_MS:
+            raise ValueError(
+                f"render_long_dissolve_ms is 0 (off) or at least {LONG_DISSOLVE_FLOOR_MS} ms"
+            )
+        return value
+
     @field_validator("render_music_asset_id", mode="before")
     @classmethod
     def _blank_music_id_is_none(cls, value: object) -> object:
@@ -437,6 +555,27 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return value.strip() or None
         return value
+
+
+def project_profile_path(settings: Settings) -> Path | None:
+    """The profile file named by VIAN_PROJECT_FILE (anchored at the repository root); None when
+    none is named."""
+    if settings.project_file is None:
+        return None
+    path = settings.project_file
+    return path if path.is_absolute() else REPO_ROOT / path
+
+
+def load_project_profile(settings: Settings) -> ProjectProfile | None:
+    """The project profile, or None when no file is named or the named file is not there (the
+    studio then runs as it always did). A file that is there but wrong raises ProfileError."""
+    path = project_profile_path(settings)
+    if path is None:
+        return None
+    if not path.is_file():
+        logger.warning("VIAN_PROJECT_FILE names %s, which does not exist; ignored.", path.name)
+        return None
+    return load_profile(path)
 
 
 @lru_cache

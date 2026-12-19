@@ -652,7 +652,7 @@ def test_storyboard_using_and_skipping_a_suggestion_is_one_ai_suggestion_each(en
     concept_id, library = seed_idea(env)
     known = _known(env)
     assert decide(env, concept_id, 0, 0, True).status_code == 200
-    shown = {"kind": "threejs", "value": "steam3"}
+    shown = {"kind": "threejs", "value": "carousel"}
     _one(
         env,
         known,
@@ -1852,6 +1852,13 @@ NO_EVENT: dict[str, str] = {
     "PUT /api/restaurant-info": "restaurant details, not a video",
     "POST /api/restaurant-info/map": "restaurant details, not a video",
     "POST /api/brand/menu": "the menu, not a video",
+    # Project setup (lanes B0c, B8a): what the studio is told about the project, not a decision
+    # about a video, an idea or a storyboard. Each one is written to the audit trail (audit.record)
+    # with who and what, which is where a change of setup is looked up.
+    "PUT /api/detector-terms": "project setup: detector word list (audit detector_terms.update)",
+    "POST /api/detector-terms/compose": "project setup: AI rewrites that list (audit: compose)",
+    "PUT /api/project": "project setup: profile file (audit project.update)",
+    "POST /api/project/knowledge/approve": "project setup: knowledge approval (audit: approve)",
     "POST /api/sources/import": "library: clips",
     "POST /api/sources/sync": "library: clips",
     "POST /api/sources/{source_id}/analyze": "library: clips",

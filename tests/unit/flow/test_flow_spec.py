@@ -1,6 +1,7 @@
 """A Google Flow work package (phase B, W1): the prompt, the cost, the agreement, the folder."""
 
 import json
+import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -60,9 +61,9 @@ def job(**over: object) -> FlowJob:
 # ---- the prompt ---------------------------------------------------------------------------------
 
 
-def test_there_are_twelve_situations_with_distinct_keys() -> None:
-    assert len(SITUATIONS) == 12
-    assert len({s.key for s in SITUATIONS}) == 12
+def test_there_are_eleven_situations_with_distinct_keys() -> None:
+    assert len(SITUATIONS) == 11  # the steam template was taken away (2026-12-19)
+    assert len({s.key for s in SITUATIONS}) == 11
 
 
 @pytest.mark.parametrize("situation", SITUATIONS, ids=lambda s: s.key)
@@ -217,3 +218,21 @@ def test_flow_jobs_are_an_extra_key_so_an_idea_with_packages_is_still_scripted()
     assert "flow_jobs" in CONCEPT_EXTRA_KEYS
     payload, extras = split_concept_data({"title": "Ý", "flow_jobs": [{"id": "x"}]})
     assert "flow_jobs" not in payload and extras == {"flow_jobs": [{"id": "x"}]}
+
+
+# The user dropped hot steam in every form (2026-12-19): no Flow template asks for it.
+NO_STEAM = re.compile(r"steam|vapou?r|smoke|mist|fog|hơi|khói|sương", re.IGNORECASE)
+
+
+def test_no_active_flow_template_asks_for_steam_or_smoke() -> None:
+    texts = {"general": GENERAL_RULES}
+    for situation in SITUATIONS:
+        for name in ("key", "label", "prompt", "default_detail", "use_when", "risk"):
+            texts[f"{situation.key}.{name}"] = getattr(situation, name)
+    found = {name: m.group(0) for name, text in texts.items() if (m := NO_STEAM.search(text))}
+    assert found == {}
+
+
+def test_a_built_prompt_never_mentions_steam_or_smoke() -> None:
+    for situation in SITUATIONS:
+        assert NO_STEAM.search(build_prompt(situation.key, "Bún chả")) is None, situation.key

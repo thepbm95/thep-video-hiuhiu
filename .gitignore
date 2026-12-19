@@ -10,6 +10,15 @@ node_modules/
 .next/
 out/
 data/
+# The project's own profile (project_profile.py): the user's data, never committed. The template
+# du-an.mau.json is the one that is.
+**/du-an.json
+**/kien-thuc-du-an.*
+**/kien-thuc-du-an*.json
+**/kien-thuc-duyet.json
+# temp files of an atomic write that was cut short
+**/.du-an.json*.tmp
+**/.kien-thuc-duyet.json*.tmp
 .worktrees/
 .superpowers/
 *.log

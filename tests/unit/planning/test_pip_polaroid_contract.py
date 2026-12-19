@@ -158,7 +158,6 @@ def test_the_rules_list_pip_among_the_multi_panel_layouts_without_labels() -> No
 
 def test_the_rules_say_when_to_use_pip() -> None:
     assert "pip để khoe một chi tiết trong khi hành động chính vẫn chạy" in EFFECT_RULES
-    assert "món ăn trong lúc người nấu làm" in EFFECT_RULES
 
 
 def test_the_word_tieng_stays_out_of_the_effect_text() -> None:
@@ -294,7 +293,8 @@ def test_the_polaroid_prompt_line_and_where_it_is_told() -> None:
 
 def test_the_rules_cover_polaroid_like_the_other_collages() -> None:
     assert "(split2/split3/grid4/side2/pip/polaroid) đang chiếu, đừng đặt chữ hook" in EFFECT_RULES
-    assert "grid4, side2, pip và polaroid không dùng label" in EFFECT_RULES
+    for layout in ("grid4", "side2", "pip", "polaroid"):  # said once each, by LAYOUT_TEXT
+        assert "không dùng label" in LAYOUT_TEXT[layout]
     assert "polaroid gom 2–3 món hoặc khoảnh khắc đã xong vào một nhịp" in EFFECT_RULES
     assert "hợp nhất ở gần cuối" in EFFECT_RULES
     assert "polaroid và bw_reveal mỗi video một lần" in EFFECT_RULES

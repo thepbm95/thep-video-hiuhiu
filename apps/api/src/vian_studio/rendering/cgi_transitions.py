@@ -192,6 +192,83 @@ def per_frame(fx: Fx, fn: Callable[[int], str], var: str = "N") -> str:
     return out
 
 
+# --------------------------------------------------------------------------- zoom (not a CGI kind)
+# The `zoom` transition (an `xfade` named `zoomin` in FFmpeg) is drawn here: FFmpeg's own
+# `zoomin` zooms the outgoing picture without limit, so its last frames are ONE pixel of the
+# centre of that picture stretched over the frame (a flat, pixelated brown over a plate of food,
+# about 0.2 s). Instead the outgoing picture grows to 1 + `out` while it crossfades (smoothstep
+# over progress `mix_from`..`mix_to`) into the incoming one, which settles from 1 + `into`. Both
+# windows stay inside the frame. Not in `CGI_TRANSITIONS`: it has no lead-in or settle and no
+# kind of its own, it replaces the xfade of the same overlap (frames = overlap).
+# Two strengths, two transition codes (both are kept; the planner picks per scene):
+#   `zoom` = "nhe", `zoom_strong` = "manh" (rendering/filtergraph.py reads the code of the clip).
+#   "nhe"  the outgoing picture reaches 1.4x on the last frame (1 + 0.5 d^2), the incoming one
+#          starts at 1.25x; the crossfade runs over progress 0.2-0.8
+#   "manh" 2.2x on the last frame (1 + 1.5 d^2), the incoming one starts at 1.4x; the crossfade is
+#          held back to the second half (0.45-0.95)
+# With a dish point (the clip's focus, else the scene's dish) the window is aimed at it, kept inside
+# the frame (at zoom 1 only the middle is possible, so the aim grows with the zoom).
+# The picture zoomed is the clip's frame at the render size (the clip chain scales the 2160 px wide
+# source to it before the join): at "manh" the last frames are enlarged from that, cubic.
+@dataclass(frozen=True)
+class ZoomLevel:
+    out: float  # the outgoing picture grows to 1 + out * d^2 (d = progress 0..1)
+    into: float  # the incoming picture settles from 1 + into to 1
+    mix_from: float  # the crossfade (smoothstep) runs over progress mix_from..mix_to
+    mix_to: float
+
+
+ZOOM_OUT_GAIN = 0.5
+ZOOM_IN_GAIN = 0.25
+ZOOM_MIX_FROM = 0.2
+ZOOM_MIX_TO = 0.8
+ZOOM_LEVELS: dict[str, ZoomLevel] = {
+    "nhe": ZoomLevel(ZOOM_OUT_GAIN, ZOOM_IN_GAIN, ZOOM_MIX_FROM, ZOOM_MIX_TO),
+    "manh": ZoomLevel(1.5, 0.4, 0.45, 0.95),
+}
+ZOOM_DEFAULT = "nhe"  # no strength given (a job saved before `zoom_strong` existed): the gentle one
+
+Point = tuple[float, float]
+
+
+def zoom_blend(
+    fx: Fx,
+    strength: str | None = None,
+    focus_a: Point | None = None,
+    focus_b: Point | None = None,
+) -> str:
+    level = ZOOM_LEVELS[strength or ZOOM_DEFAULT]
+
+    def progress(i: float) -> float:  # 0 at the first frame of the overlap, (n-1)/n at the last
+        return min(max((i - fx.lead) / fx.n, 0.0), 1.0)
+
+    def aim(focus: Point | None, zoom: str) -> tuple[str, str]:
+        """dx, dy of perspective's window: its centre goes to the focus, kept inside the frame."""
+        if focus is None:
+            return "0", "0"
+        dx = f"(clip({focus[0] * fx.w:.2f},{fx.cx}/({zoom}),{fx.w}-{fx.cx}/({zoom}))-{fx.cx})"
+        dy = f"(clip({focus[1] * fx.h:.2f},{fx.cy}/({zoom}),{fx.h}-{fx.cy}/({zoom}))-{fx.cy})"
+        return dx, dy
+
+    d = f"clip((on-1-{fx.lead})/{fx.n},0,1)"  # `on` counts from 1 in perspective
+    za = f"(1+{level.out:g}*{d}*{d})"
+    zb = f"(1+{level.into:g}*(1-{d})*(1-{d}))"
+    ax, ay = aim(focus_a, za)
+    bx, by = aim(focus_b, zb)
+    pa = f"perspective={quad(fx, za, dx=ax, dy=ay)}:eval=frame:interpolation=cubic"
+    pb = f"perspective={quad(fx, zb, dx=bx, dy=by)}:eval=frame:interpolation=cubic"
+    za_l, zb_l, c = fx.label("za"), fx.label("zb"), fx.label("c")
+    span = level.mix_to - level.mix_from
+    return ";".join(
+        [
+            f"[{fx.ta}]{pa}[{za_l}]",
+            f"[{fx.tb}]{pb}[{zb_l}]",
+            crossfade(fx, lambda i: smooth((progress(i) - level.mix_from) / span), za_l, zb_l, c),
+            f"[{c}]format=yuv420p[{fx.out}]",
+        ]
+    )
+
+
 # --------------------------------------------------------------------------- 1 whip
 def whip(fx: Fx) -> str:
     m, w, ff, ob = fx.m, fx.w, fx.ff, 0.07
@@ -657,6 +734,17 @@ def _spec(
         fallback_xfade=fallback_xfade,
         builder=_builder(draw),
     )
+
+
+def zoom_builder(
+    focus_a: Point | None = None, focus_b: Point | None = None, strength: str | None = None
+) -> CustomBuilder:
+    """The CustomBuilder of the zoom, aimed at the dish points of the clip it leaves (`focus_a`)
+    and the clip it enters (`focus_b`): x, y as fractions of the frame, None = the middle."""
+    return _builder(partial(zoom_blend, strength=strength, focus_a=focus_a, focus_b=focus_b))
+
+
+ZOOM_BLEND_BUILDER: CustomBuilder = zoom_builder()
 
 
 CGI_TRANSITIONS: dict[str, CgiSpec] = {

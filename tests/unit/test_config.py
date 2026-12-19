@@ -145,3 +145,14 @@ def test_dotenv_with_leftover_lan_pin_and_session_lines_still_loads_and_stays_lo
     assert login.status_code == 200  # no PIN asked, even though one is still in the file
     far = TestClient(app, base_url="http://localhost", client=("192.168.1.50", 1234))
     assert far.get("/api/health").status_code == 403
+
+
+@pytest.mark.parametrize("value", [0, 300, 1000, 3000])
+def test_the_long_dissolve_is_off_at_zero_or_at_least_300_ms(value: int) -> None:
+    assert Settings(_env_file=None, render_long_dissolve_ms=value).render_long_dissolve_ms == value
+
+
+@pytest.mark.parametrize("value", [1, 100, 299, -1, 3001])
+def test_a_long_dissolve_under_300_ms_but_not_zero_is_refused(value: int) -> None:
+    with pytest.raises(ValueError, match="render_long_dissolve_ms"):
+        Settings(_env_file=None, render_long_dissolve_ms=value)

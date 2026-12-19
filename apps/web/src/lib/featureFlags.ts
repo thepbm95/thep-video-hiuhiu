@@ -14,11 +14,6 @@ export interface FeatureFlags {
    */
   createV3: boolean;
   /**
-   * Phần "Khói nóng" ở panel cảnh (R1e-web): hỏi "Vung mở ở giây nào?" cho cảnh có nồi đậy vung và khoá nút bật khói tới khi có mốc.
-   * TẮT: bật cùng lúc với việc dò nồi / vung của máy chủ (`import_regions`); khi dò tắt thì chẳng cảnh nào cần mốc.
-   */
-  steamLid: boolean;
-  /**
    * Màn Biên tập thay bước ③ Xem kịch bản và ④ Dựng & tải của màn cũ (task U13): mở một video (từ "Video của tôi",
    * từ bảng phân cảnh) là vào `/edit`; "Cần sửa" mở thẳng tab "AI báo". Tắt (`NEXT_PUBLIC_EDITOR_V3=0`): các đường
    * dẫn cũ `/?timeline=` ở lại màn cũ.
@@ -38,6 +33,5 @@ export const featureFlags: FeatureFlags = {
   editorBatchRevise: on(process.env.NEXT_PUBLIC_EDITOR_BATCH_REVISE),
   createV3: on(process.env.NEXT_PUBLIC_CREATE_V3),
   editorV3: on(process.env.NEXT_PUBLIC_EDITOR_V3),
-  steamLid: process.env.NEXT_PUBLIC_STEAM_LID === "1",
   editorBuildV3: on(process.env.NEXT_PUBLIC_EDITOR_BUILD_V3),
 };

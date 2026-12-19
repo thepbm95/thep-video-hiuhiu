@@ -69,7 +69,11 @@ from vian_studio.intelligence.protocols import (
     TranscriptWord,
     normalize_vector,
 )
-from vian_studio.intelligence.regions import RegionsFactory, build_regions_stage
+from vian_studio.intelligence.regions import (
+    RegionsFactory,
+    build_regions_stage,
+    start_background_track,
+)
 from vian_studio.intelligence.text import normalize_text
 from vian_studio.intelligence.transcriber import build_transcriber
 from vian_studio.jobs.runner import sanitize_error
@@ -474,7 +478,14 @@ def _run_regions(ctx: JobContext, source_id: uuid.UUID, regions: RegionsFactory)
     """Regions stage result for the job output; its failures never fail the index job."""
     try:
         stage = regions(ctx.settings, ctx.session_factory)
-        return {"regions": stage.run_source(source_id).to_payload()}
+        output: dict[str, Any] = {"regions": stage.run_source(source_id).to_payload()}
+        try:  # B1b round 9: the people / dish track pass goes to the background, after the import
+            output["people_track_queued"] = start_background_track(
+                ctx.settings, ctx.session_factory, source_id, regions
+            )
+        except Exception:
+            logger.exception("people_track for source %s could not be queued", source_id)
+        return output
     except IntelligenceDependencyError as exc:
         return {"regions_skipped": sanitize_error(str(exc))}
     except Exception as exc:

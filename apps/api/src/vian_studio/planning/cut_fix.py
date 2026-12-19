@@ -154,6 +154,11 @@ class SceneCutFacts:
     segments: tuple[tuple[int, int, str], ...] = ()
     peaks_ms: tuple[int, ...] = ()
     analysed_ms: int = 0
+    # The dark the render HOLDS at the file's edges (`EdgeReading.hold_ms`: a stray frame, never a
+    # fade), which is all the render leaves unread (`hold_bounds`); the soft fade counts in
+    # `head_dark_ms` / `tail_dark_ms` only, for the cut fixes' clear picture.
+    head_hold_ms: int = 0
+    tail_hold_ms: int = 0
 
     @property
     def at_end(self) -> bool:
@@ -189,6 +194,14 @@ class SceneCutFacts:
         `guard_bounds`."""
         (read_low, read_high), (guard_low, guard_high) = self.read_bounds(), self.guard_bounds()
         return max(read_low, guard_low), min(read_high, guard_high)
+
+    def hold_bounds(self) -> tuple[int, int]:
+        """`(from, until)` ms the render really reads: `scene_read_bounds` with only the dark it
+        holds (`head_hold_ms` / `tail_hold_ms`) cut off; a soft fade is read. What the text timing
+        counts on (`text_timing.known_footage`), as opposed to the cut fixes' `read_bounds`."""
+        return scene_read_bounds(
+            self.start_ms, self.end_ms, self.file_end_ms, self.head_hold_ms, self.tail_hold_ms
+        )
 
     def read_bounds(self) -> tuple[int, int]:
         """`(from, until)` ms the clip may read without a hold: the render's `scene_read_bounds`
@@ -934,6 +947,8 @@ def scene_cut_facts(scene: Scene, source: SourceVideo) -> SceneCutFacts:
         file_end_ms=source.duration_ms,
         head_dark_ms=0 if dark is None else max(dark.head_hard_ms, dark.head_soft_ms),
         tail_dark_ms=0 if dark is None else max(dark.tail_hard_ms, dark.tail_soft_ms),
+        head_hold_ms=0 if dark is None else dark.head_hard_ms,
+        tail_hold_ms=0 if dark is None else dark.tail_hard_ms,
         animated=source.origin == SourceOrigin.ANIMATED.value,
         luma_in=luma,
         luma_out=luma,

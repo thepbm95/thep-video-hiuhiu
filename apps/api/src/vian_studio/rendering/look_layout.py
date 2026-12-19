@@ -25,7 +25,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
+from vian_studio.rendering.chu_moi_opts import CHU_MOI_LOOKS, DEFAULT_INDUSTRY, ChuMoiOpts
 from vian_studio.rendering.font_packs import FONT_PACKS
+from vian_studio.rendering.stack_ghost import stack_for
 from vian_studio.rendering.subtitles import (
     MIN_READABLE_SIZE,
     PLACEMENT_MIN_HOOK_SIZE,
@@ -99,15 +101,28 @@ def unverified_labels(timeline: "Timeline") -> tuple[int, ...]:
     return tuple(found)
 
 
+def _industry() -> str:
+    """The industry of the install (`VIAN_INDUSTRY`, added by lane B0): food when the setting does
+    not exist yet or says something else."""
+    from vian_studio.config import get_settings
+    from vian_studio.rendering.chu_moi_opts import INDUSTRIES
+
+    value = getattr(get_settings(), "industry", DEFAULT_INDUSTRY)
+    return value if value in INDUSTRIES else DEFAULT_INDUSTRY
+
+
 @lru_cache(maxsize=32)
 def _measure(pack: str, role: str = "headline") -> PillowMeasure:
     fonts = FONT_PACKS[pack]
     return PillowMeasure.for_spec(fonts.secondary if role == "body" else fonts.headline)
 
 
-def look_text(overlay: "TextOverlay", pack: str | None) -> LookText | str:
+def look_text(
+    overlay: "TextOverlay", pack: str | None, opts: ChuMoiOpts | None = None
+) -> LookText | str:
     """`overlay` drawn as its look in font pack `pack` (None: the house pack), or why it is drawn
-    as plain text instead. Deterministic and cached."""
+    as plain text instead. Deterministic and cached. `opts` (chu-moi looks only): what besides
+    the text changes the picture, such as the inset picture of m12."""
     if overlay.look is None:
         return "it has no look"
     if overlay.look not in DRAWN_LOOKS:
@@ -115,6 +130,10 @@ def look_text(overlay: "TextOverlay", pack: str | None) -> LookText | str:
     chosen = pack or DEFAULT_FONT_PACK
     if chosen not in FONT_PACKS:
         return f"font pack {chosen} is unknown"
+    if overlay.look in CHU_MOI_LOOKS:  # B1: its own box, zone and size (rendering/chu_moi_place)
+        from vian_studio.rendering.chu_moi_place import chu_moi_look_text
+
+        return chu_moi_look_text(overlay, _industry(), opts)
     if overlay.look == "30" and number_of((overlay.text.strip(),)) is None:
         return "look 30 counts up to a number that the text starts with, and it has none"
     words = len(overlay.text.split())
@@ -149,6 +168,9 @@ def text_box(
         drawn = look_text(overlay, pack)
         if isinstance(drawn, LookText):
             return drawn.layout
+    stack = stack_for(overlay)
+    if stack is not None:
+        return stack.layout
     return layouter.layout(overlay.text, overlay.style, overlay.position, overlay.placement)
 
 

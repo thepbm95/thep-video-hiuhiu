@@ -32,6 +32,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from vian_studio.planning.formats import ACCENT_IDS, FONT_PACK_IDS, LOOK_IDS
+from vian_studio.rendering.chu_moi_opts import CHU_MOI_LOOKS, ChuMoiOpts
 from vian_studio.rendering.font_packs import FONT_PACKS, FontPack, FontSpec, font_file, load_face
 
 # Bump when any drawing changes: it is part of every cache key.
@@ -84,7 +85,9 @@ MORE_LOOKS: tuple[str, ...] = (
     "8", "9", "10", "11", "12", "13", "14", "16b", "16c", "17", "18", "20", "23", "25", "26",
     "27", "28", "29", "30", "31",
 )  # fmt: skip
-DRAWN_LOOKS: tuple[str, ...] = (*STATIC_LOOKS, *MORE_LOOKS)
+# B1 (chu-moi): m1, m2, m7 and m9 are drawn in `text_looks_chu_moi` and move piece by piece
+# (`look_motion_chu_moi`); they are in DRAWN_LOOKS, so every caller sees them like any other look.
+DRAWN_LOOKS: tuple[str, ...] = (*STATIC_LOOKS, *MORE_LOOKS, *CHU_MOI_LOOKS)
 assert set(DRAWN_LOOKS) <= set(LOOK_IDS) and len(set(DRAWN_LOOKS)) == len(DRAWN_LOOKS)
 # Looks whose motion is a `geq` sweep or a per-frame warp: the render time of a video grows with
 # each one, so a video keeps few of them (`look_motion.expensive_overlays`).
@@ -93,7 +96,7 @@ EXPENSIVE_LOOKS: frozenset[str] = frozenset({"11", "14", "20", "23", "25", "31"}
 # timeline verified for the clip it sits on (`validator` and `filtergraph` both check).
 LABEL_LOOKS: frozenset[str] = frozenset({"16b", "16c"})
 # Looks drawn as several pictures (one per word, letter or part) that move one after the other.
-PIECE_LOOKS: frozenset[str] = frozenset({"9", "10", "26", "27", "30"})
+PIECE_LOOKS: frozenset[str] = frozenset({"9", "10", "26", "27", "30", *CHU_MOI_LOOKS})
 
 
 # ---- ink ------------------------------------------------------------------------------------
@@ -566,6 +569,9 @@ class LookRequest:
     # "headline": the pack's headline font (the hook); "body": its secondary font, for the lines
     # under the hook and the price line (T11-polish). A headline request keeps its old key.
     role: str = "headline"
+    # The options of a chu-moi look (m1, m2, m7, m9): industry, alignment, scrim, dark ink. None for
+    # every other look; a request without it keeps its old key.
+    opts: ChuMoiOpts | None = None
 
     def validate(self) -> None:
         if self.look not in DRAWN_LOOKS:
@@ -582,6 +588,10 @@ class LookRequest:
             raise ValueError(f"max_size must be at least {MIN_SIZE}")
         if self.role not in ROLES:
             raise ValueError(f"unknown role {self.role!r} (roles: {ROLES})")
+        if self.opts is not None:
+            if self.look not in CHU_MOI_LOOKS:
+                raise ValueError(f"look {self.look!r} takes no chu-moi options")
+            self.opts.validate()
 
     @property
     def key(self) -> str:
@@ -595,8 +605,10 @@ class LookRequest:
             list(self.key_words),
             self.max_size,
         ]
-        if self.role != "headline":  # a new field: the old requests keep their old keys
+        if self.role != "headline" or self.opts is not None:  # new fields: old keys stay
             fields.append(self.role)
+        if self.opts is not None:
+            fields.append(self.opts.key_fields())
         payload = json.dumps(
             fields,
             ensure_ascii=False,
@@ -1031,6 +1043,10 @@ def render_look(request: LookRequest) -> Image.Image:
     """Draw a look (RGBA, cropped to its ink, shadow and glow). Not cached."""
     request.validate()
     ctx = _ctx_of(request)
+    if request.look in CHU_MOI_LOOKS:  # B1: drawn in text_looks_chu_moi (imports us: local)
+        from vian_studio.rendering.text_looks_chu_moi import draw_chu_moi
+
+        return draw_chu_moi(request)
     drawer = _LOOK_DRAWERS.get(request.look)
     if drawer is None:  # a T11e look: its drawings live in text_looks_more
         from vian_studio.rendering.text_looks_more import MORE_DRAWERS  # local: it imports us

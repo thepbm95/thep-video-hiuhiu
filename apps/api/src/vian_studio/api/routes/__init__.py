@@ -6,6 +6,7 @@ from vian_studio.api.routes import (
     brand,
     claims,
     coverage,
+    detector_terms,
     dish_labels,
     feedback,
     flow,
@@ -13,6 +14,7 @@ from vian_studio.api.routes import (
     media,
     music,
     planning,
+    project,
     restaurant,
     reviews,
     settings,
@@ -40,8 +42,10 @@ MODULES = (
     voices,
     settings,
     restaurant,
+    project,
     feedback,
     dish_labels,
+    detector_terms,
 )
 
 

@@ -24,6 +24,7 @@ import {
   SUGGEST_FLOW_PREFIX,
   THREEJS_FALLBACK,
   THREEJS_LABELS,
+  THREEJS_OFF,
   TRANSITION_DEFAULT,
   approveMissingText,
 } from "./storyboardText";
@@ -140,19 +141,23 @@ export interface RowModel {
   boardPending: boolean;
 }
 
+/** Gợi ý của một cảnh; mã 3D đã tắt (THREEJS_OFF) bị ẩn, `position` vẫn là chỉ số trong danh sách của máy chủ. */
 function suggestionsOf(shot: StoryboardShotOut): SuggestionModel[] {
-  return shot.suggestions.map((item, position) => ({
-    key: `${shot.index}-${position}`,
-    shotIndex: shot.index,
-    position,
-    used: item.used === true,
-    kind: item.kind === "flow" ? "flow" : "threejs",
-    label:
-      item.kind === "flow"
-        ? `${SUGGEST_FLOW_PREFIX}: ${item.value}`
-        : `${SUGGEST_3D_PREFIX}: ${threejsLabel(item.value)}`,
-    reason: item.reason,
-  }));
+  return shot.suggestions
+    .map((item, position) => ({ item, position }))
+    .filter(({ item }) => !(item.kind !== "flow" && THREEJS_OFF.includes(item.value)))
+    .map(({ item, position }) => ({
+      key: `${shot.index}-${position}`,
+      shotIndex: shot.index,
+      position,
+      used: item.used === true,
+      kind: item.kind === "flow" ? "flow" : "threejs",
+      label:
+        item.kind === "flow"
+          ? `${SUGGEST_FLOW_PREFIX}: ${item.value}`
+          : `${SUGGEST_3D_PREFIX}: ${threejsLabel(item.value)}`,
+      reason: item.reason,
+    }));
 }
 
 /** Cột Hiệu ứng chỉ ghi hiệu ứng thường (chuyển động, màu); 3D và Flow là chip gợi ý riêng (quyết định của Opus). */

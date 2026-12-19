@@ -152,9 +152,10 @@ export const THREEJS_LABELS: Record<string, string> = {
   logo3d: "Logo 3D",
   carousel: "Vòng xoay món",
   sparks2: "Tia lửa theo nhịp đảo",
-  steam3: "Hơi nóng bốc lên",
 };
 export const THREEJS_FALLBACK = "Hiệu ứng 3D";
+/** Mã 3D đã tắt (máy chủ không dựng nữa: planning/schemas.py THREEJS_OFF): gợi ý cũ mang mã này không hiện. */
+export const THREEJS_OFF: readonly string[] = ["steam3"];
 
 /** Bộ chữ (nhan-B.md mục D); mã lạ không hiện chip. */
 export const FONT_PACK_NAMES: Record<string, string> = {

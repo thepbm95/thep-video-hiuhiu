@@ -2,6 +2,7 @@
 may ask for one (`VideoClip.sticker`); a sticker that may not stay is removed by the house rules,
 never rejected. A timeline without one stores and renders exactly as before."""
 
+import re
 from dataclasses import replace
 from typing import Any, get_args
 
@@ -216,8 +217,8 @@ def test_the_sticker_line_is_listed_only_for_formats_that_allow_stickers() -> No
 
 @pytest.mark.parametrize("name", NAMES)
 def test_every_sticker_is_named_in_the_prompt_line(name: str) -> None:
-    assert f"{name} " in STICKER_TEXT
+    assert re.search(rf"\b{name}\b", STICKER_TEXT)  # the glosses are gone
 
 
 def test_the_prompt_version_is_bumped() -> None:
-    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v21"

@@ -105,7 +105,7 @@ export function planOverlaySave(server: readonly EditorTextOverlay[], local: rea
     }
     if (isAnimation !== wasAnimation || phraseGoesAway) patch.animation = isAnimation;
     // Cụm nhấn chỉ đi cùng kiểu có dùng cụm; sang kiểu khác thì máy chủ tự bỏ cụm nên không gửi.
-    const usesPhrase = (animation: string) => animation === "highlight" || animation === "marker";
+    const usesPhrase = (animation: string) => animation === "highlight" || animation === "marker" || animation === "stack_ghost";
     const phrase = usesPhrase(isAnimation) ? (overlay.highlight_text ?? null) : null;
     const wasPhrase = usesPhrase(wasAnimation) && !phraseGoesAway ? (before.highlight_text ?? null) : null;
     if (phrase !== null && phrase !== wasPhrase) patch.highlight_text = phrase;

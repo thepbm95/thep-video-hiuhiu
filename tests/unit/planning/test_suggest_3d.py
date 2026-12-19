@@ -22,6 +22,7 @@ from vian_studio.planning.suggest_3d import (
     PROMPT_BUDGET,
     PROPOSED_OVERLAYS_3D,
     SUGGEST_3D_RULE,
+    SUGGEST_3D_VERSION,
     SceneFacts,
     Suggestion3d,
     apply_suggestion,
@@ -30,6 +31,7 @@ from vian_studio.planning.suggest_3d import (
     kind_of,
     refusal,
     remove_suggestion,
+    site_plan,
     suggest_3d,
 )
 from vian_studio.rendering.threejs.graph import OVERLAYS_3D, TRANSITIONS_3D
@@ -113,6 +115,16 @@ def test_steam3_is_never_proposed_any_more() -> None:
         assert refusal("steam3", 2, clips, known) is not None
     assert "steam3" not in EFFECTS and "steam3" not in SUGGEST_3D_RULE
     assert kind_of("steam3") == "overlay_3d"  # an old draft's steam3 is still a known overlay
+
+
+def test_a_clip_with_an_old_steam3_takes_another_overlay_and_the_plan_leaves_it_out() -> None:
+    """The render draws no steam3 (steam is off), so an old draft's steam3 must not keep the clip
+    from the other overlays; the plan the suggestions check says so too (steam_on False)."""
+    clips = video(*FIVE, c1={"overlay_3d": "steam3"})
+    assert refusal("logo3d", 1, clips, {}) is None
+    plan = site_plan(clips, {})
+    assert plan.sites == [] and [(s.clip, s.effect) for s in plan.skipped] == [(1, "steam3")]
+    assert "turned off" in plan.skipped[0].why.reason
 
 
 def test_swirl_is_not_drawn_where_a_scene_has_its_own_text() -> None:
@@ -311,6 +323,16 @@ def test_the_request_lists_per_clip_only_the_effects_that_can_be_drawn() -> None
     assert by_index[1]["fire"] is True and by_index[1]["tags"] == ["wok", "lửa"]
     assert by_index[4]["can"] == [e for e in by_index[4]["can"] if kind_of(e) == "overlay_3d"]
     assert listed["strong_left"] == 2
+
+
+def test_the_request_never_tells_the_ai_about_steam_and_has_a_new_prompt_version() -> None:
+    clips = video(*FIVE)
+    known = facts(c2=SceneFacts(start_ms=START, regions=BOWL), c1=SceneFacts(start_ms=START))
+    request = build_request(clips, known)
+    assert request is not None
+    assert all("steam" not in row for row in block(request, "clips")["clips"])
+    assert "steam" not in request.prompt.lower()
+    assert request.prompt_version == SUGGEST_3D_VERSION == "suggest-3d-v2"  # the rows changed
 
 
 def test_without_a_place_that_fits_there_is_no_request() -> None:

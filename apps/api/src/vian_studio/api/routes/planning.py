@@ -28,16 +28,16 @@ from vian_studio.domain.enums import (
     RenderStatus,
     TimelineValidationStatus,
 )
+from vian_studio.domain.menu_messages import MENU_MISSING_MESSAGE
 from vian_studio.feedback_events.schemas import FeedbackEventIn
 from vian_studio.feedback_events.service import record_feedback_event
 from vian_studio.intelligence.eligibility import READY_SOURCE_STATUSES
 from vian_studio.models import Concept, Job, RenderJob, Script, SourceVideo, Timeline
 from vian_studio.models.base import utcnow
-from vian_studio.domain.menu_messages import MENU_MISSING_MESSAGE
 from vian_studio.planning.claim_recheck import current_blocking_indices
 from vian_studio.planning.claim_review import concept_needs_review
 from vian_studio.planning.claims import find_dish_mentions
-from vian_studio.planning.formats import FORMATS, FormatKey, format_of
+from vian_studio.planning.formats import FormatKey, format_for, format_of
 from vian_studio.planning.schemas import (
     MAX_CAPTION_CHARS,
     MAX_HOOK_WORDS,
@@ -409,7 +409,8 @@ def generate_concepts(
     """Queue concept + timeline planning (Claude runs in the worker, never in the request)."""
     scope_payload = body.source_scope.to_payload() if body.source_scope else None
     if body.format is not None and body.pillar is not None:
-        if body.pillar not in FORMATS[body.format].pillars:
+        found = format_for(body.format)
+        if found is None or body.pillar not in found.pillars:
             raise ApiError(
                 422,
                 "format_pillar_mismatch",

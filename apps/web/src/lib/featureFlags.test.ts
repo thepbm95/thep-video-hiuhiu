@@ -8,8 +8,15 @@ const load = async () => {
 describe("featureFlags: nhánh giai đoạn B bật mặc định, \"0\" quay về màn cũ", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("không đặt biến nào: bốn cờ giai đoạn B bật, khói nóng (R1e-web) tắt", async () => {
-    expect(await load()).toEqual({ editorBatchRevise: true, createV3: true, editorV3: true, editorBuildV3: true, steamLid: false });
+  it("không đặt biến nào: bốn cờ giai đoạn B bật", async () => {
+    expect(await load()).toEqual({ editorBatchRevise: true, createV3: true, editorV3: true, editorBuildV3: true });
+  });
+
+  it("khói nóng đã bỏ: biến NEXT_PUBLIC_STEAM_LID không còn bật gì", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STEAM_LID", "1");
+    const flags = await load();
+    expect(flags).not.toHaveProperty("steamLid");
+    expect(Object.keys(flags).sort()).toEqual(["createV3", "editorBatchRevise", "editorBuildV3", "editorV3"]);
   });
 
   it.each([

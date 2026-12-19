@@ -17,7 +17,7 @@ export type TextStyleRole = "hook_primary" | "body" | "cta";
 export type TextPosition = "top" | "middle" | "bottom";
 export type TextAnimation =
   | "none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in"
-  | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch";
+  | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch" | "stack_ghost";
 export type Motion =
   | "none" | "zoom_in" | "zoom_out" | "push_in" | "spotlight" | "pan_left" | "pan_right" | "pan_up"
   | "pan_down" | "swing" | "shake" | "freeze_push" | "speed_ramp" | "boomerang" | "rack_focus"
@@ -26,7 +26,7 @@ export type ClipLook = "none" | "warm" | "vivid" | "bw_reveal" | "fade_in_color"
 export type Layout = "single" | "split2" | "split3" | "grid4" | "side2" | "pip" | "polaroid";
 export type Sticker = "none" | "yum" | "drool" | "fire" | "heart" | "sparkle" | "wow" | "ok" | "star_eyes";
 export type Transition =
-  | "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "slide_right" | "slide_up"
+  | "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "zoom_strong" | "slide_right" | "slide_up"
   | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur"
   | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak"
   | "lens_warp" | "split_curtain";

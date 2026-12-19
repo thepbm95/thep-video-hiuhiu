@@ -49,6 +49,7 @@ from vian_studio.api.hosts import build_allowed_hosts, normalize_host
 from vian_studio.api.net import is_loopback_host
 from vian_studio.config import Settings
 from vian_studio.domain.errors import VianError
+from vian_studio.rendering.segmentation import SEG_LICENSE_NOTICE
 
 COOKIE_NAME = "vian_session"
 CSRF_HEADER = "X-CSRF-Token"
@@ -100,6 +101,10 @@ class AuthConfig:
     allowed_origins: frozenset[str]
     # Host names (no port) the app answers to; an Origin on any other host is refused.
     allowed_hosts: frozenset[str] = frozenset()
+    # The industry profile told to the web UI (`SessionOut.industry`).
+    industry: Literal["food", "general"] = "food"
+    # The cut-out text looks (VIAN_SEG_ENABLED) and the sentence about their model's licence.
+    seg_enabled: bool = False
     wall_clock: Callable[[], float] = time.time
     # Logged-out session ids -> their expiry, for the life of this process.
     _revoked: dict[str, int] = field(default_factory=dict)
@@ -213,6 +218,8 @@ def build_auth_config(settings: Settings) -> AuthConfig:
         cookie_secure=settings.cookie_secure,
         allowed_origins=frozenset(origins),
         allowed_hosts=build_allowed_hosts(settings),
+        industry=settings.industry,
+        seg_enabled=settings.seg_enabled,
     )
     return config
 
@@ -289,6 +296,13 @@ class LoginIn(BaseModel):
 
 class SessionOut(BaseModel):
     authenticated: bool
+    # The industry profile (VIAN_INDUSTRY): the web UI words its labels by it. Always set by the
+    # server; a client treats a missing value as "food".
+    industry: Literal["food", "general"] | None = None
+    # The cut-out text looks are on (VIAN_SEG_ENABLED) and what the settings screen tells about the
+    # model they use (SEG_LICENSE_NOTICE: its training data has non-commercial parts).
+    seg_enabled: bool | None = None
+    seg_notice: str | None = None
     user_id: str | None = None
     display_name: str | None = None
     csrf_token: str | None = None
@@ -313,6 +327,9 @@ def _audit(request: Request) -> AuditService:
 def session_out(config: AuthConfig, principal: Principal | None) -> SessionOut:
     base = SessionOut(
         authenticated=principal is not None,
+        industry=config.industry,
+        seg_enabled=config.seg_enabled,
+        seg_notice=SEG_LICENSE_NOTICE,
     )
     if principal is not None:
         base.user_id = str(principal.user_id)

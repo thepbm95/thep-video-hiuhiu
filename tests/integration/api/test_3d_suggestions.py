@@ -16,6 +16,7 @@ from tests.integration.api.seeds import Draft, seed_draft, seed_render
 
 from vian_studio.ai.base import ProviderMissing, ProviderProcess, ProviderUsageLimit
 from vian_studio.api.dependencies import get_ai_provider, get_settings
+from vian_studio.api.routes.suggestions_3d import STATE_KEY
 from vian_studio.domain.enums import RenderStatus, TimelineValidationStatus
 from vian_studio.models import (
     AuditEvent,
@@ -184,6 +185,22 @@ def test_asking_stores_the_checked_proposals_with_a_free_label(env3d: ApiEnv) ->
     assert stored_data(env3d, draft.timeline_id) == before  # the video is not touched
     assert len(timelines_of(env3d, draft)) == 1
     assert events(env3d) == []  # asking decides nothing
+
+
+def test_a_stored_steam3_proposal_that_was_not_used_is_no_longer_shown(env3d: ApiEnv) -> None:
+    draft = asked_video(env3d, CURL)
+    with env3d.factory() as session:
+        row = session.get(Timeline, draft.timeline_id)
+        assert row is not None
+        report = copy.deepcopy(dict(row.validation_report or {}))
+        items = report[STATE_KEY]["items"]
+        items.insert(
+            0, {"clip_index": 2, "effect": "steam3", "reason": "Hơi nóng.", "status": "new"}
+        )
+        row.validation_report = report
+        session.commit()
+    listed = env3d.client.get(base(draft)).json()["suggestions"]
+    assert [(s["index"], s["effect"]) for s in listed] == [(1, "curl")]
 
 
 def test_each_proposal_names_the_scene_of_its_clip(env3d: ApiEnv) -> None:

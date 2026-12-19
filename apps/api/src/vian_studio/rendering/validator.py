@@ -250,7 +250,7 @@ class TimelineValidator:
         self._annotations(found, draft)
         self._voiceover(found, draft, total)
         self._end_card(found, draft, restaurant)
-        self._warnings(found, draft, rows, video_format)
+        self._warnings(found, draft, rows, video_format, self.settings.render_steam)
         return ValidationReport(tuple(found.issues))
 
     # ------------------------------------------------------------------ database reads
@@ -654,6 +654,7 @@ class TimelineValidator:
         draft: TimelineDraft,
         rows: dict[str, SceneRow],
         video_format: str | None = None,
+        steam_on: bool = True,
     ) -> None:
         timeline = draft.timeline
         context = PlanningContext(
@@ -680,7 +681,13 @@ class TimelineValidator:
             found.warn("guideline", message)
         for index, clip in enumerate(timeline.tracks.video):
             row = rows.get(clip.scene_id)
-            if (
+            if clip.steam and not steam_on:  # the render draws no steam: no lid moment is asked for
+                found.warn(
+                    "steam_off",
+                    f"Hơi nóng ở cảnh {index + 1} đang tắt nên sẽ không hiện.",
+                    f"tracks.video[{index}]",
+                )
+            elif (
                 clip.steam
                 and clip.steam_open_ms is None
                 and row is not None

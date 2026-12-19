@@ -89,6 +89,11 @@ describe("planOverlaySave: kiểu hiện và cụm tô nổi (E-anim)", () => {
     expect(plan.patches).toEqual([{ index: 1, highlight_text: "hổi" }]);
   });
 
+  it("Xếp từng từ + bóng mờ cùng cụm của kịch bản: gửi animation và highlight_text", () => {
+    const plan = planOverlaySave(server, [hook, one({ animation: "stack_ghost", highlight_text: "hổi" }), cta]);
+    expect(plan.patches).toEqual([{ index: 1, animation: "stack_ghost", highlight_text: "hổi" }]);
+  });
+
   it("rời Tô nổi sang kiểu khác: chỉ gửi animation (máy chủ tự bỏ cụm)", () => {
     const was = one({ animation: "highlight", highlight_text: "Nóng" });
     const plan = planOverlaySave([hook, was, cta], [hook, one({ animation: "fade" }), cta]);

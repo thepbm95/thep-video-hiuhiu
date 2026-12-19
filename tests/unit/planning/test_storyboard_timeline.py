@@ -62,9 +62,11 @@ from vian_studio.planning.storyboard_follow import (
 # a prompt without a storyboard stays byte for byte as it was.
 # Re-pinned (long dissolve, timeline-v20): the transition rule line says when a dissolve (now about
 # 1 s) fits, a few redundant words were cut to stay in the budget, and the steam field left the
-# rules.
-DEFAULT_PROMPT_SHA = "a2290aca1967dd6be4808d5551fb1c47bfdfc47d6241209f06f1e6d705973a3b"
-COMPACT_PROMPT_SHA = "e20be3c3b0e8e4abde8d66ed73803ed305d9cac223d54dbae30a76b89c40d808"
+# rules. Re-pinned once after the merge of the zoom / zoom_strong entry, the stack ghost, the cuts,
+# the effect step (timeline-v21, effect step v22) and the budget measure (the fixture's concept
+# names the same format as the request).
+DEFAULT_PROMPT_SHA = "4da8a72da8e07bff37b0dffbe14fac8c344f1b4600d3bc4f614599dd87aba23a"
+COMPACT_PROMPT_SHA = "007703ede49e8e06275ef644d4be2e299527e14d52e496267a134974d4a14dcf"
 
 
 def sha(text: str) -> str:
@@ -79,7 +81,7 @@ def test_a_prompt_without_a_storyboard_is_byte_for_byte_the_old_one() -> None:
 
 
 def test_the_prompt_version_was_bumped_with_the_nhip_rule() -> None:
-    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v21"
 
 
 # ---- a storyboard in the prompt -----------------------------------------------------------------

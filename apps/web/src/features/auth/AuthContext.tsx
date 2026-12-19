@@ -9,6 +9,7 @@ import {
   type SessionOut,
   type LoginIn,
 } from "@/lib/api";
+import { setIndustry } from "@/lib/industry";
 import LoginForm from "./LoginForm";
 import { RefreshCw, AlertTriangle } from "lucide-react";
 
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshSession = useCallback(async () => {
     try {
       const data = await getSession();
+      setIndustry(data.industry);
       setSession(data);
       setError(null);
       return data;
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const handleLogin = async (payload: LoginIn) => {
     const result = await apiLogin(payload);
+    setIndustry(result.industry);
     setSession(result);
     setError(null);
     return result;

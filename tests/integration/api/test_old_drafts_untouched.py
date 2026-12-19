@@ -1,11 +1,15 @@
 """A draft nobody edits is never changed by the cut fixes (planning/cut_fix.py).
 
 The cut fixes (windows slid out of the dark and of a boundary's guard, transitions given their
-footage, clips trimmed ...) run in exactly two places: the planner, when the AI writes or revises a
-script, and the editor, when a person edits one (PATCH /timelines/{id}/edit), which then reports
-every change. Opening, reading, listing, comparing, approving, rendering or exporting a draft - or
-an edit that changes nothing - must leave its clips as they are, and an approved script is never
-edited. A booby trap on every entry point of the rules turns any other caller into a failure."""
+footage, clips trimmed ...) run in two places that write: the planner, when the AI writes or
+revises a script, and the editor, when a person edits one (PATCH /timelines/{id}/edit), which
+then reports every change. A third caller only reads: Dùng / Bỏ qua of a 3D suggestion (api/routes/
+suggestions_3d.py) is a person's edit too, and it asks load_scene_cut_facts for the footage a scene
+has so the texts are timed after the new transition; it moves no clip and reports its own
+ai_suggestion event. Opening, reading, listing, comparing, approving, rendering or exporting a
+draft - or an edit that changes nothing - must leave its clips as they are, and an approved script
+is never edited. A booby trap on every entry point of the rules turns any other caller into a
+failure."""
 
 import ast
 import copy
@@ -22,12 +26,16 @@ from vian_studio.planning import cut_fix, effects
 from vian_studio.planning.cut_fix import load_scene_cut_facts
 from vian_studio.planning.formats import FORMATS
 
-# The only modules that call the rules: they are the two entry points (and the rules themselves).
+# The only modules that call the rules: the two entry points (and the rules themselves), and the
+# decision of a person on a 3D suggestion, which reads the footage facts to retime texts.
 ALLOWED_CALLERS = {
     "planning/effects.py",
     "planning/cut_fix.py",
     "planning/service.py",  # the planner: the AI writes or revises a script
     "api/routes/timelines_edit.py",  # the editor: a person edits a script (PATCH .../edit)
+    # a person presses Dùng / Bỏ qua (POST .../ai-suggestions/{i}/accept|reject, only via
+    # _decide -> _retimed): it only READS load_scene_cut_facts to time texts, moves no clip
+    "api/routes/suggestions_3d.py",
 }
 RULES = {
     "apply_house_rules",
@@ -87,7 +95,7 @@ def trap(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("the cut fixes ran where nobody edits a script")
 
-    from vian_studio.api.routes import timelines_edit
+    from vian_studio.api.routes import suggestions_3d, timelines_edit
     from vian_studio.planning import service
 
     for module, names in (
@@ -95,6 +103,8 @@ def trap(monkeypatch: pytest.MonkeyPatch) -> None:
         (cut_fix, ["fix_cuts", "guard_cuts", "slide_out_of_dark", "load_scene_cut_facts"]),
         (service, ["apply_house_rules", "load_scene_cut_facts"]),
         (timelines_edit, ["apply_house_rules", "scene_cut_facts"]),
+        # reading or asking for suggestions must not reach it: only Dùng / Bỏ qua does
+        (suggestions_3d, ["load_scene_cut_facts"]),
     ):
         for name in names:
             monkeypatch.setattr(module, name, boom)

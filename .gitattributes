@@ -7,3 +7,9 @@
 *.ttf binary
 *.otf binary
 *.png binary
+# Font licence files are checked out byte for byte (no CRLF on Windows): a test (and the
+# licence itself) names their SHA-256.
+apps/api/src/vian_studio/rendering/fonts/OFL-*.txt -text
+apps/api/src/vian_studio/rendering/fonts/LICENSE* -text
+**/fonts/OFL*.txt -text
+**/fonts/LICENSE* -text

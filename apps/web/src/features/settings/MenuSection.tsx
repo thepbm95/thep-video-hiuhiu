@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { industryText } from "@/lib/industry";
 import { UtensilsCrossed, FileUp, CheckCircle2, Search } from "lucide-react";
 import {
   getMenuItems,
@@ -126,13 +127,13 @@ export default function MenuSection({ reviewerName }: Props) {
   return (
     <section
       id="menu"
-      aria-label="Danh mục sản phẩm"
+      aria-label={industryText("menuName")}
       className="p-6 rounded-2xl border border-slate-800 space-y-4"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-white flex items-center gap-2">
           <UtensilsCrossed className="w-5 h-5 text-orange-400" />
-          <span>Danh mục sản phẩm</span>
+          <span>{industryText("menuName")}</span>
         </h2>
         {itemsLoaded && !itemsError && (
           <span className="text-xs text-slate-400">{items.length} mục</span>
@@ -142,7 +143,7 @@ export default function MenuSection({ reviewerName }: Props) {
       <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
         <h3 className="text-sm font-bold text-white flex items-center gap-2">
           <FileUp className="w-4 h-4 text-orange-400" />
-          <span>Nhập danh mục sản phẩm từ tệp</span>
+          <span>{industryText("importMenu")}</span>
         </h3>
         <p className="text-xs text-amber-300 leading-relaxed">
           Đây là nhập và duyệt trong một bước: thực đơn trong tệp thay thế thực đơn đã duyệt hiện tại

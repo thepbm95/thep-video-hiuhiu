@@ -49,11 +49,14 @@ VOICE = {
 # clip i -> transition_out of the "every soft kind" fixture (clip 6 is the last one)
 SOFT = {0: "dissolve", 1: "slide", 2: "zoom", 3: "fade_black", 4: "dissolve", 5: "cut"}
 
-# sha256 of the graphs the code BEFORE this change built (pinned before it was written):
+# sha256 of the graphs the code BEFORE this change built (pinned before it was written).
+# Re-pinned once on 19/12 (zoom-nau) for the two (FULL_FOOTAGE, UNKNOWN_FOOTAGE) whose draft has
+# a `zoom` boundary, after checking chain by chain that the ONLY difference is that boundary:
+# FFmpeg's `xfade=...zoomin` chain became the studio zoom's chains (`cgi_transitions.zoom_blend`):
 # every soft boundary with at least its full overlap of footage left, and every soft boundary
 # with unknown footage. Neither may ever move.
-FULL_FOOTAGE_SHA256 = "8c4a06cf558e8406200a3f828d8c61101f8e5c7d5f6af7e9a78d8c400f035130"
-UNKNOWN_FOOTAGE_SHA256 = "135640a6f8e6f9d2dabaa64e3b3dbe570201e1c3f23ef604ce68881641017d63"
+FULL_FOOTAGE_SHA256 = "d23ac37d3743eaa165cddc993ed566368a8b9eccc92a0a143fea4a4a28258fba"
+UNKNOWN_FOOTAGE_SHA256 = "b59a792ce1b150ebac5dfdd5010c8257c301781880d8ace6a8960db8f851150b"
 SPLIT_FULL_FOOTAGE_SHA256 = "29c5f6c2e567863b74c15f95efb338f226f0a44b68974a84da48096b183b94ce"
 
 
@@ -139,6 +142,7 @@ def build(builder: FilterGraphBuilder, draft: TimelineDraft, assets: RenderAsset
 
 
 def digest(plan: FfmpegPlan) -> str:
+    assert "zoomin" not in plan.filter_graph  # FFmpeg's own zoomin is never drawn (zoom-nau)
     return hashlib.sha256(plan.filter_graph.encode("utf-8")).hexdigest()
 
 
@@ -178,7 +182,8 @@ def test_full_footage_left_builds_exactly_todays_graph(builder: FilterGraphBuild
     draft = draft_with(SOFT, voice=True)
     plan = build(builder, draft, assets_for(media=True))
     assert digest(plan) == FULL_FOOTAGE_SHA256
-    assert plan.filter_graph.count("xfade=") == 5
+    assert plan.filter_graph.count("xfade=") == 4  # the fifth (zoom) is the studio chain
+    assert "zoomin" not in plan.filter_graph and "[zm3_fx]" in plan.filter_graph
     # exactly the full overlap left (the edge) is still the full overlap
     clips = draft.timeline.tracks.video
     edge: dict[str, int | None] = {c.scene_id: c.source_out_ms + DISSOLVE_MS for c in clips[:5]}
@@ -242,7 +247,9 @@ def test_the_shorter_overlap_crossfades_the_picture_only_when_muted(
 ) -> None:
     draft = draft_with({2: "zoom"})
     plan = build(muting, draft, assets_for(left_after(draft, 2, 150)))
-    assert "xfade=transition=zoomin:duration=0.150:offset=11.000" in plan.filter_graph
+    # 150 ms = 5 frames: the studio zoom over them, not an xfade; the sound is not crossfaded
+    assert "zoomin" not in plan.filter_graph and "xfade" not in plan.filter_graph
+    assert "[zm3_fx]" in plan.filter_graph and "trim=end_frame=5,setpts" in plan.filter_graph
     assert "acrossfade" not in plan.filter_graph
     assert "stop_duration=1." not in plan.filter_graph
     assert_planned_timing(plan, draft)
@@ -338,6 +345,7 @@ def label_blocked_only_by_the_next_clip(raw: dict[str, Any]) -> None:
             "end_ms": nxt["timeline_in_ms"] + 2_000,
             "style": "body",
             "position": "top",
+            "origin": "user",  # a person's text stays where it is (the render moves any other)
         },
     )
 

@@ -58,7 +58,13 @@ FONT_PACKS: dict[str, FontPack] = {
             "vi_an",
             _spec("baloo2", "Baloo2[wght].ttf", weight=800),
             _spec(_BE_VIETNAM, "BeVietnamPro-SemiBold.ttf"),
-            (_spec(_BE_VIETNAM, "BeVietnamPro-Bold.ttf"),),
+            (
+                _spec(_BE_VIETNAM, "BeVietnamPro-Bold.ttf"),
+                # Chu-moi looks (food): the hand-written second font of looks m1, m2 and m9. The
+                # file is the unmodified variable font of googlefonts/DancingScript (SHA-256 in
+                # docs/fonts-dancingscript.md); its weight axis is set at run time.
+                _spec("dancingscript", "DancingScript-VF.ttf", weight=700),
+            ),
         ),
         FontPack(  # warm and luxurious
             "p1",

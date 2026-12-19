@@ -39,6 +39,7 @@ from vian_studio.rendering.filtergraph import THREEJS_TRANSITIONS, ReadAsset, tr
 from vian_studio.rendering.threejs.graph import Site, frames_at, swap_frame
 
 if TYPE_CHECKING:
+    from vian_studio.planning.cut_fix import SceneCutFacts
     from vian_studio.planning.formats import VideoFormat
     from vian_studio.planning.schemas import TextOverlay, Timeline, VideoClip
 
@@ -61,10 +62,12 @@ DEFAULT_LONG_DISSOLVE_MS: int = Settings.model_fields["render_long_dissolve_ms"]
 DEFAULT_FPS: int = Settings.model_fields["render_fps"].default
 
 
-class _Unmeasured:
-    """Footage left after a clip is unknown here: the join is the planned one."""
+class _Footage:
+    """How far a scene can be read (`readable_until_ms`); None: unknown here, so the join is the
+    planned one."""
 
-    readable_until_ms: int | None = None
+    def __init__(self, readable_until_ms: int | None = None) -> None:
+        self.readable_until_ms = readable_until_ms
 
 
 @dataclass(frozen=True)
@@ -104,11 +107,18 @@ def scene_joins(
     dissolve_ms: int = DEFAULT_DISSOLVE_MS,
     fps: int = DEFAULT_FPS,
     long_dissolve_ms: int = DEFAULT_LONG_DISSOLVE_MS,
+    footage: Mapping[str, int | None] | None = None,
 ) -> list[_Join]:
     """The scene change after every clip but the last, as the renderer draws it. A 3D transition
     that has no room (or a clip that is not a one-picture one) is left out and the clip's own
-    `transition_out` is drawn, the same loop as `filtergraph.plan_threejs_sites`."""
-    unknown: dict[str, ReadAsset] = {clip.scene_id: _Unmeasured() for clip in clips}
+    `transition_out` is drawn, the same loop as `filtergraph.plan_threejs_sites`.
+    `footage`: per scene how far it can be read (the render's `readable_until_ms`), where known:
+    a join then is as short as the footage after the clip allows (or a hard cut), as drawn; a
+    scene it does not name has its planned join."""
+    known = footage or {}
+    unknown: dict[str, ReadAsset] = {
+        clip.scene_id: _Footage(known.get(clip.scene_id)) for clip in clips
+    }
     wanted = {
         index: THREEJS_TRANSITIONS[clip.transition_3d]
         for index, clip in enumerate(clips[:-1])
@@ -148,6 +158,12 @@ def scene_joins(
             lo, hi = first * 1000 // fps, max(hi, swap_ms)
         found.append(_Join(index, at, lo, hi, join.overlap_ms))
     return found
+
+
+def known_footage(facts: "Mapping[str, SceneCutFacts]") -> dict[str, int | None]:
+    """Per scene how far the render reads it (`SceneCutFacts.hold_bounds`: only the dark the render
+    holds is cut off, a soft fade is read), for `scene_joins`."""
+    return {scene_id: fact.hold_bounds()[1] for scene_id, fact in facts.items()}
 
 
 def is_warning(code: str) -> bool:
@@ -196,12 +212,14 @@ def retime_texts(  # noqa: PLR0913
     dissolve_ms: int = DEFAULT_DISSOLVE_MS,
     fps: int = DEFAULT_FPS,
     long_dissolve_ms: int = DEFAULT_LONG_DISSOLVE_MS,
+    footage: Mapping[str, int | None] | None = None,
 ) -> tuple[list["TextOverlay"], list[str]]:
     """`texts` with the times fitted to the scene changes of `clips`, and the codes of what
-    changed or could not (module docstring). Nothing to do: the same texts and []."""
+    changed or could not (module docstring). Nothing to do: the same texts and []. `footage`:
+    see `scene_joins` (what the library knows of each scene's footage)."""
     result = list(texts)
     fixes: list[str] = []
-    joins = scene_joins(clips, dissolve_ms, fps, long_dissolve_ms)
+    joins = scene_joins(clips, dissolve_ms, fps, long_dissolve_ms, footage)
     total = sum(clip.duration_ms for clip in clips)
     ends = [join.at for join in joins[1:]] + [total]  # where the clip after each join ends
     cuts = [
@@ -260,7 +278,7 @@ def retime_texts(  # noqa: PLR0913
                 fixes.append(f"{BEFORE_CUT}{KEPT}:overlay_{index}")
         if changed:
             result[index] = text.model_copy(update={"start_ms": start, "end_ms": end})
-    fixes += _separate(result, total, cuts=cuts, end_card=end_card)
+    fixes += _separate(result, total, cuts=cuts, end_card=end_card, joins=joins)
     return result, fixes
 
 
@@ -270,13 +288,15 @@ def _separate(
     *,
     cuts: Sequence[tuple[int, int, bool]] = (),
     end_card: bool = False,
+    joins: Sequence[_Join] = (),
 ) -> list[str]:
     """No two texts on screen at the same time regardless of position (K4c-3): the earlier text
     must end at least `TEXT_GAP_MS` before the later one starts. The earlier text is trimmed when it
     keeps its reading time (`min(reading_ms, what it had)`); else the later one starts after it
     (its end pulled out to keep its own reading time, inside the video, any cut into an animated
     scene/end card, and the next text); else a `text_overlap_kept` warning (never deleted). A
-    person's own text (`origin == "user"`) is never changed."""
+    person's own text (`origin == "user"`) is never changed. A later text never starts inside a
+    scene change of `joins`: it starts `TEXT_AFTER_MARGIN_MS` after the change, as everywhere."""
     codes: list[str] = []
 
     def note(code: str) -> None:
@@ -299,6 +319,10 @@ def _separate(
                     moved = True
                     continue
                 start = first.end_ms + TEXT_GAP_MS
+                for join in joins:  # not back inside a scene change
+                    if join.lo <= start < join.hi:
+                        start = join.hi + TEXT_AFTER_MARGIN_MS
+                        break
                 need_second = min(reading_ms(second.text), second.end_ms - second.start_ms)
                 after = [
                     other.start_ms - TEXT_GAP_MS
@@ -353,6 +377,7 @@ def apply_text_timing(
     dissolve_ms: int = DEFAULT_DISSOLVE_MS,
     fps: int = DEFAULT_FPS,
     long_dissolve_ms: int = DEFAULT_LONG_DISSOLVE_MS,
+    footage: Mapping[str, int | None] | None = None,
 ) -> tuple["Timeline", list[str]]:
     """`timeline` with its texts fitted to the scene changes (`retime_texts`), and the codes.
     Nothing changes: the same timeline object."""
@@ -365,6 +390,7 @@ def apply_text_timing(
         dissolve_ms=dissolve_ms,
         fps=fps,
         long_dissolve_ms=long_dissolve_ms,
+        footage=footage,
     )
     if texts == list(timeline.tracks.text):
         return timeline, fixes

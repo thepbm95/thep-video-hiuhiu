@@ -35,13 +35,16 @@ IDS = list(BOUNDS)
 LAYOUTER = TextLayouter(ApproxMeasure())
 GUARD = SCENE_EDGE_GUARD_MS
 
-# sha256 of graphs the code BEFORE this change built (captured from that code first): they may
+# sha256 of graphs the code BEFORE this change built (captured from that code first). SOFT_FULL and
+# SOFT_UNKNOWN (a draft with a `zoom` boundary) were re-pinned once on 19/12 (zoom-nau), after
+# checking chain by chain that the only difference is that boundary (FFmpeg's `zoomin` xfade chain
+# became the studio zoom's chains). They may
 # never move. Unknown bounds, and clips well inside their scene, build exactly today's graph.
 CUT_SHA256 = "755467f6ba41b2e8ecae05f28d09fa007dabba9ae475c4de744ba520ebff7428"
 CUT_MUTED_SHA256 = "435c15d099b5f3cef75f21ae9485b96539fe32dd1d00790852df223a303374a6"
 SPLIT_UNKNOWN_SHA256 = "578ecbcecd56ecd00685a5cefeefe67626646496d00a8132be32d94434c02fe4"
-SOFT_FULL_SHA256 = "e0459f920332c092afbe9a239064faecc96ef06de9d99d97fb1e11fcf3a5f3fd"
-SOFT_UNKNOWN_SHA256 = "ce74941966f14420d002d46c82cc31ffd720c20e4e832f4d823803fa896b2fe3"
+SOFT_FULL_SHA256 = "a03a69348ebd89c6e2c53629a1c1e3544ee685c3c312bde6c3565df8b29cf2a0"
+SOFT_UNKNOWN_SHA256 = "dc0fd5c0b9cb99c86b8c1ebbc3f7f1998fa2b1b05fbc6057ca746318552bbb12"
 SOFT = {0: "dissolve", 1: "slide", 2: "zoom", 3: "fade_black", 4: "dissolve", 5: "cut"}
 VOICE = {
     "enabled": True,
@@ -138,6 +141,7 @@ def build(builder: FilterGraphBuilder, draft: TimelineDraft, assets: RenderAsset
 
 
 def digest(plan: FfmpegPlan) -> str:
+    assert "zoomin" not in plan.filter_graph  # FFmpeg's own zoomin is never drawn (zoom-nau)
     return hashlib.sha256(plan.filter_graph.encode("utf-8")).hexdigest()
 
 

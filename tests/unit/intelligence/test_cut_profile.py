@@ -620,3 +620,17 @@ def test_quet_lai_kho_runs_the_cut_profile_step_alone_or_last(
     )
     assert code == 0
     assert _profile(factory, scene_id)["version"] == cp.CUT_PROFILE_VERSION
+
+
+def test_cut_profile_uses_general_boxes_when_version_is_general() -> None:
+    regions = {
+        "version": "owlv2-base-v4+general+abcd1234",
+        "boxes": [
+            {"label": "bottle", "box": [0.2, 0.2, 0.7, 0.8], "score": 0.6},
+            {"label": "lamp", "box": [0.05, 0.05, 0.2, 0.25], "score": 0.5},
+        ],
+    }
+    assert cp.dish_box(regions) == (0.2, 0.2, 0.7, 0.8)
+    mask = cp.measuring_mask(regions, 100, 100)
+    assert mask[50, 50]
+    assert mask[10, 10]

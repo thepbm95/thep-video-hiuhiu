@@ -29,6 +29,7 @@ GLOSSARY = {  # the spec's words; "Lùi chậm" for zoom_out is the plan's decis
         "slam": "Chữ dập",
         "marker": "Khối màu quét",
         "punch": "Mở đầu phóng mạnh",
+        "stack_ghost": "Xếp từng từ + bóng mờ",
     },
     "MOTION_LABELS": {
         "zoom_in": "Phóng chậm",

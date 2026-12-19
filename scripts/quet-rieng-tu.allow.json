@@ -123,6 +123,46 @@
    "tep": "scripts/cai-dat.sh",
    "loai": "ten tai khoan",
    "ly_do": "Ten repo cong khai (thep-video-hiuhiu) trong tieu de script cai dat."
+  },
+  {
+   "tep": "apps/api/src/vian_studio/project_profile.py",
+   "loai": "duong dan may",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/integration/api/test_project_api.py",
+   "loai": "khoa/bi mat",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/integration/api/test_project_canary.py",
+   "loai": "khoa/bi mat",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/unit/test_project_profile.py",
+   "loai": "khoa/bi mat",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/unit/test_project_secrets.py",
+   "loai": "khoa/bi mat",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/unit/test_project_setup.py",
+   "loai": "khoa/bi mat",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/unit/test_project_profile.py",
+   "loai": "email",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
+  },
+  {
+   "tep": "tests/unit/test_project_setup.py",
+   "loai": "duong dan may",
+   "ly_do": "Gia tri gia co y dat trong test/ma nguon cua bo bao ve bi mat cua studio de kiem tra rang mau khoa, duong dan may va email that se bi bat; khong phai du lieu that cua ai."
   }
  ]
 }

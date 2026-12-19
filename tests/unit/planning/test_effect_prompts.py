@@ -17,6 +17,7 @@ from vian_studio.planning.prompts import (
     MOTION_TEXT,
     TIMELINE_PROMPT_VERSION,
     TRANSITION_TEXT,
+    ZOOM_PAIR_TEXT,
     EditorialQcRequest,
     TimelineRequest,
     effects_text,
@@ -80,7 +81,7 @@ def test_format_rules_and_the_qc_prompt_do_not_change() -> None:
 
 
 def test_the_timeline_prompt_version_was_bumped_for_effects() -> None:
-    assert TIMELINE_PROMPT_VERSION == "timeline-v20"
+    assert TIMELINE_PROMPT_VERSION == "timeline-v21"
 
 
 def test_a_dish_named_in_a_panel_may_cite_that_panel_scene() -> None:
@@ -236,15 +237,12 @@ def test_every_value_the_mood_guidance_names_is_a_real_value() -> None:
         "shake tối đa hai lần",
         "spotlight tối đa một lần mỗi 10 giây",
         "color_shift, karaoke chỉ cho câu tối đa 14 từ",
-        "label chỉ dùng cho layout split2/split3",
         "đừng đặt chữ hook hoặc cta",
         "Đa số mối nối là cắt thẳng",
         "hook dùng kiểu mạnh nhất",
         "none luôn hợp lệ",
         "chỉ đặt khi món rõ ràng lệch khỏi giữa khung",
-        "marker tối đa 2 lần và chỉ cho tên món hoặc câu chốt",
-        "punch chỉ cho hook",
-        "freeze_push tối đa một lần, cho cảnh món hoàn chỉnh",
+        "marker tối đa 2 lần; freeze_push tối đa một lần",  # the cap; the item lines say the rest
         "chữ slam cho hook và câu ngắn",
     ],
 )
@@ -264,8 +262,15 @@ def test_every_allowed_value_is_in_the_prompt_of_its_format() -> None:
     what a format allows must always be named, with its description."""
     for key, fmt in FORMATS.items():
         prompt = render_timeline_prompt(request(key))
+        paired = {"zoom", "zoom_strong"} <= set(fmt.transitions)
         for name in fmt.transitions:
-            assert TRANSITION_TEXT[name] in prompt, (key, name)
+            # `zoom` and `zoom_strong` are one entry when both are allowed (ZOOM_PAIR_TEXT)
+            text = (
+                ZOOM_PAIR_TEXT
+                if paired and name in ("zoom", "zoom_strong")
+                else TRANSITION_TEXT[name]
+            )
+            assert text in prompt, (key, name)
         for values, words in (
             (fmt.text_animations, ANIMATION_TEXT),
             (fmt.motions, MOTION_TEXT),

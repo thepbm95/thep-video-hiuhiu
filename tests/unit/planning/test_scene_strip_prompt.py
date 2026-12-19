@@ -21,7 +21,9 @@ def _text(prompt: str) -> str:
 
 def test_the_timeline_prompt_says_each_picture_is_four_moments_in_time_order() -> None:
     text = _text(render_timeline_prompt(fixed_request()))
-    assert "ảnh N = cảnh S" in text  # the mapping the repair and the checker rely on
+    assert (
+        "Mỗi ảnh ở cuối prompt" in text
+    )  # the mapping "ảnh N = cảnh S" is in SYSTEM_PROMPT and the listing
     assert "2x2" in text and "4 thời điểm" in text
     assert "trái" in text and "trên" in text  # the reading order
     assert "1–4" in text  # the small number in each cell

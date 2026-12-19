@@ -48,10 +48,12 @@ from vian_studio.api.routes.timelines_edit import _invalidate_renders
 from vian_studio.domain.enums import RenderStatus, TimelineValidationStatus
 from vian_studio.feedback_events.schemas import FeedbackEventIn
 from vian_studio.feedback_events.service import record_feedback_event
+from vian_studio.industry import rewrite_text
 from vian_studio.models import Concept, RenderJob, Script, Timeline
 from vian_studio.models.base import utcnow
+from vian_studio.planning.cut_fix import load_scene_cut_facts
 from vian_studio.planning.formats import format_of, resolve_format
-from vian_studio.planning.schemas import TextOverlay, VideoClip
+from vian_studio.planning.schemas import THREEJS_OFF, TextOverlay, VideoClip
 from vian_studio.planning.service import AUTO_APPROVER
 from vian_studio.planning.steam_lid import lid_time_scenes
 from vian_studio.planning.suggest_3d import (
@@ -68,6 +70,7 @@ from vian_studio.planning.suggest_3d import (
 )
 from vian_studio.planning.text_timing import (
     animated_scene_ids,
+    known_footage,
     retime_texts,
     with_timing_fixes,
 )
@@ -275,6 +278,8 @@ def _view(
         kind = kind_of(str(item.get("effect")))
         if kind is None:
             continue
+        if item.get("effect") in THREEJS_OFF and item.get("status", NEW) != USED:
+            continue  # an old steam3 proposal nobody took: the render draws none, so none is shown
         clip = clips[item["clip_index"]] if 0 <= item["clip_index"] < len(clips) else {}
         scene = clip.get("scene_id")
         out.append(
@@ -284,7 +289,7 @@ def _view(
                 scene_id=scene if isinstance(scene, str) else None,
                 kind=kind,
                 effect=item["effect"],
-                label=EFFECT_LABELS[item["effect"]],
+                label=rewrite_text(EFFECT_LABELS[item["effect"]]),
                 reason=item["reason"],
                 status=item.get("status", NEW),
             )
@@ -480,6 +485,7 @@ def _retimed(
         dissolve_ms=settings.render_dissolve_ms,
         long_dissolve_ms=settings.render_long_dissolve_ms,
         fps=settings.render_fps,
+        footage=known_footage(load_scene_cut_facts(session, [c.scene_id for c in clips])),
     )
     if fitted == texts:
         return data, fixes

@@ -15,6 +15,7 @@ from vian_studio.brand.service import BrandSyncService
 from vian_studio.config import Settings, get_settings
 from vian_studio.db import create_db_engine, session_factory
 from vian_studio.domain.errors import MenuImportError
+from vian_studio.intelligence.detector_refresh import describe, refresh_after_catalog_import
 
 
 def _utf8_streams() -> None:
@@ -46,9 +47,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings = settings.model_copy(update=overrides)
 
     engine = create_db_engine(settings)
+    terms_line: str | None = None
     try:
-        service = BrandSyncService(settings, session_factory(settings, engine=engine))
+        factory = session_factory(settings, engine=engine)
+        service = BrandSyncService(settings, factory)
         snapshot = service.import_menu_file(args.file, reviewer=args.reviewer)
+        if settings.industry == "general":
+            # same step as the upload API: the AI drafts the detector's word list for this
+            # catalog. The import is done and stays done whatever the AI answers; its outcome is
+            # only a separate line (a manual list is kept).
+            terms_line = describe(refresh_after_catalog_import(settings, factory))
     except MenuImportError as exc:
         print(f"Không nhập menu: {exc}", file=sys.stderr)
         return 2
@@ -69,6 +77,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"Đã nhập menu: {data['item_count']} món, {data['set_count']} set. "
         f"Snapshot {snapshot.id} (đã duyệt bởi {snapshot.approved_by})."
     )
+    if terms_line:
+        print(terms_line)
     return 0
 
 

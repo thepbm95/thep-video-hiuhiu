@@ -143,10 +143,9 @@ def test_the_prompt_gives_the_rules_for_the_new_motions() -> None:
     # Task X6 moved these rules into the mood choices (pan/swing/shake) and the restraint rules
     # (shake twice, focus); the meaning is the same.
     assert (
-        "pan_left, pan_right, pan_up, pan_down cho cảnh rộng (không gian quán, bàn tiệc dài) "
-        "hoặc swing cho món đẹp và chậm"
+        "pan_left, pan_right, pan_up, pan_down cho cảnh rộng hoặc swing; rack_focus"
     ) in EFFECT_RULES
-    assert ("shake cho cú chạm mạnh, lúc đổ vào chảo nóng hoặc chữ nhấn của hook") in EFFECT_RULES
+    assert ("shake cho cú chạm mạnh hoặc chữ nhấn của hook") in EFFECT_RULES
     assert "shake tối đa hai lần" in EFFECT_RULES
     assert "không dùng với pan, swing, shake" in EFFECT_RULES
 

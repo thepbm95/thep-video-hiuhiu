@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vian_studio.domain.errors import NotFoundError, UnsafePathError
+from vian_studio.secret_patterns import safe_part
 
 
 class ApiError(Exception):
@@ -71,7 +72,10 @@ async def _validation_error(_request: Request, exc: Exception) -> JSONResponse:
     # Only the location and message: pydantic's `input` would echo submitted values (a PIN).
     details = [
         {
-            "loc": [str(part) for part in err["loc"]],
+            "loc": [
+                str(part) if isinstance(part, int) else safe_part(part, check_name=False)
+                for part in err["loc"]
+            ],
             "message": str(err["msg"]).removeprefix("Value error, "),
         }
         for err in exc.errors()[:20]

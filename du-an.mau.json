@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "ghi_chu": "Mẫu cấu trúc hồ sơ dự án. Sao thành du-an.json (hoặc chạy: uv run python -m vian_studio.project_setup) rồi điền. Trường bỏ trống thì studio dùng mặc định, không tự bịa. KHÔNG ghi khoá, token hay mật khẩu vào tệp này (để trong .env).",
+  "name": "",
+  "industry": null,
+  "industry_description": "",
+  "catalog_path": "",
+  "house_rules_path": "",
+  "channels": [],
+  "brand_colors": [],
+  "logo_path": "",
+  "voice": "",
+  "ai_provider": null,
+  "clips_dir": "",
+  "video_goals": [],
+  "thresholds": {},
+  "knowledge": {
+    "path": "kien-thuc-du-an.json"
+  },
+  "scan_library": null,
+  "missing_at_source": []
+}

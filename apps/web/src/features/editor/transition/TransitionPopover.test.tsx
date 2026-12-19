@@ -74,7 +74,7 @@ describe("TransitionPopover: chọn kiểu chuyển cảnh theo kiểu video", (
     expect(within(light).getAllByRole("button")).toHaveLength(5);
     expect(within(light).queryByRole("button", { name: /^Xoay tròn cảnh\b/ })).not.toBeInTheDocument();
     expect(within(strongGroup).getByRole("button", { name: /^Xoay tròn cảnh\b/ })).toBeInTheDocument();
-    expect(within(strongGroup).getAllByRole("button")).toHaveLength(20);
+    expect(within(strongGroup).getAllByRole("button")).toHaveLength(21);
     expect(screen.queryByText("Mạnh")).not.toBeInTheDocument();
     // Nhóm nhẹ đứng trước nhóm mạnh.
     expect(light.compareDocumentPosition(strongGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -192,7 +192,7 @@ describe("TransitionPopover: chọn kiểu chuyển cảnh theo kiểu video", (
   it("xem trước bằng CSS: mỗi mục có khung hai hình và một hoạt ảnh riêng; ghi rõ là gần đúng", () => {
     const { container } = open({ pictureA: "asset-a", pictureB: "asset-b" });
     const previews = container.querySelectorAll("[data-preview]");
-    expect(previews).toHaveLength(25);
+    expect(previews).toHaveLength(26);
     const animated = option("Quét sang trái").querySelector("[data-preview] [data-animated]") as HTMLElement;
     expect(animated.style.animation).toContain("pvwl");
     expect(container.querySelectorAll("img").length).toBeGreaterThanOrEqual(50);

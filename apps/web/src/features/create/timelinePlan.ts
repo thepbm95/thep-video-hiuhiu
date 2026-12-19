@@ -6,7 +6,6 @@ import {
   LAYOUT_LABELS,
   MOTION_LABELS,
   NUMERAL_LABEL,
-  STEAM_LABEL,
   STICKER_CHIP,
   STICKER_LABELS,
   TEXT_ANIMATION_LABELS,
@@ -188,7 +187,7 @@ export function effectLabelsForClip(
   if (own?.numeral != null) labels.push(NUMERAL_LABEL);
   const sticker = effectLabel(STICKER_LABELS, own?.sticker);
   if (sticker !== null) labels.push(`${STICKER_CHIP}: ${sticker}`);
-  if (own?.steam === true) labels.push(STEAM_LABEL);
+  // Khói nóng đã bỏ (chủ, 19/12): một nháp cũ còn `steam` không hiện chip, vì video dựng không có hiệu ứng này.
   if (own?.glassTag === true) labels.push(GLASS_TAG_LABEL);
   if (own?.tick != null) labels.push(CHECKLIST_LABEL);
   return [...new Set(labels.filter((label): label is string => label !== null))];

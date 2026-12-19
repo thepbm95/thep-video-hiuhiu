@@ -166,14 +166,13 @@ describe("Khói nóng: chip cho clip có hơi nóng bay lên", () => {
     expect(effects.clips.map((clip) => clip.steam)).toEqual([true, false, false, false]);
   });
 
-  it("clip có steam có chip \"Khói nóng\" sau sticker; clip không có thì không có chip", () => {
+  it("nháp cũ còn steam không hiện chip \"Khói nóng\" (đã bỏ hơi nóng); các chip khác vẫn hiện", () => {
     const effects = readTimelineEffects({
       data: { tracks: { video: [{ scene_id: "s1", steam: true, sticker: "fire", motion: "zoom_in" }, { scene_id: "s2" }] } },
     });
     expect(effectLabelsForClip({ index: 0, timeline_in_ms: 0, duration_ms: 2000 }, effects)).toEqual([
       "Phóng chậm",
       "Sticker: Nóng hổi",
-      "Khói nóng",
     ]);
     expect(effectLabelsForClip({ index: 1, timeline_in_ms: 2000, duration_ms: 2000 }, effects)).toEqual([]);
   });
@@ -187,13 +186,12 @@ describe("Nhãn tên món: chip cho clip có nhãn kính mờ ghi tên món", ()
     expect(effects.clips.map((clip) => clip.glassTag)).toEqual([true, false, false, false]);
   });
 
-  it("clip có glass_tag có chip \"Nhãn tên món\" sau khói nóng; clip không có thì không có chip", () => {
+  it("clip có glass_tag có chip \"Nhãn tên món\" (nháp cũ còn steam không có chip khói); clip không có thì không có chip", () => {
     const effects = readTimelineEffects({
       data: { tracks: { video: [{ scene_id: "s1", glass_tag: true, steam: true, motion: "zoom_in" }, { scene_id: "s2" }] } },
     });
     expect(effectLabelsForClip({ index: 0, timeline_in_ms: 0, duration_ms: 2000 }, effects)).toEqual([
       "Phóng chậm",
-      "Khói nóng",
       "Nhãn tên món",
     ]);
     expect(effectLabelsForClip({ index: 1, timeline_in_ms: 2000, duration_ms: 2000 }, effects)).toEqual([]);

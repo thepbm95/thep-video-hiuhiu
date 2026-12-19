@@ -154,6 +154,32 @@ def test_a_rewrite_keeps_the_text_the_clip_drawings_and_the_held_looks(world: Wo
     assert "revision_warnings" not in report
 
 
+def test_a_rewrite_keeps_the_video_in_text_of_a_held_scene_and_not_of_a_replaced_one(
+    world: World,
+) -> None:
+    first, client = first_draft(world)
+    old = [clip["scene_id"] for clip in clips_of(first)]
+    decorate(world, first, old)
+    with world.factory() as session:
+        row = session.get(Timeline, first.id)
+        assert row is not None
+        data = copy.deepcopy(row.data)
+        data["tracks"]["video"][3]["video_in_text"] = "MỊ AN"
+        data["tracks"]["video"][0]["video_in_text"] = "NGON"
+        row.data = data
+        session.commit()
+    send_batch(world, first, {0: ("hop", None), 1: ("doi", "Cảnh này mờ")})
+    client.queue(answer())
+
+    row = stored(world, run(world, client))
+
+    assert scene_clip(row, old[3])["video_in_text"] == "MỊ AN"  # held: given back as it was
+    assert "revision_warnings" not in (row.validation_report or {})
+    assert all(
+        "video_in_text" not in c for c in row.data["tracks"]["video"] if c["scene_id"] == old[1]
+    )
+
+
 def test_the_text_is_found_by_role_and_time_when_the_ai_wrote_it_again(world: World) -> None:
     first, client = first_draft(world)
     old = [clip["scene_id"] for clip in clips_of(first)]

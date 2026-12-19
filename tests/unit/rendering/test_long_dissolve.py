@@ -220,3 +220,26 @@ def test_the_prompt_tells_the_ai_when_a_long_dissolve_fits() -> None:
     assert "lệch tông" in text and "cut" in text
     assert "lời gốc" in text and "chữ quan trọng" in text
     assert "2–3 lần" in text
+
+
+# ------------------------------------------------------- the floor is LONG_DISSOLVE_FLOOR_MS
+def overlap_with(a_ms: int, b_ms: int, dissolve: int, long: int) -> int:
+    return clip_overlaps(pair("dissolve", a_ms, b_ms), dissolve, None, long)[0]
+
+
+def test_the_floor_of_the_long_dissolve_does_not_follow_the_ordinary_overlap() -> None:
+    # review: the ordinary setting (100) made a 750 ms clip's dissolve 250 (a third), though
+    # the clip has room for the 300 ms floor; the other way round (600) it passed the third
+    assert overlap_with(750, 750, dissolve=100, long=1000) == 300
+    assert overlap_with(1200, 1200, dissolve=600, long=1000) == 400  # a third, not the 600 setting
+    assert overlap_with(4000, 4000, dissolve=100, long=1000) == 1000
+    assert overlap_with(4000, 4000, dissolve=900, long=1000) == 1000
+
+
+def test_the_setting_for_the_ordinary_overlap_changes_only_the_other_xfades() -> None:
+    for dissolve in (100, 300, 600):
+        assert overlap_with(3000, 3000, dissolve=dissolve, long=1000) == 1000
+        assert clip_overlaps(pair("slide", 3000, 3000), dissolve, None, 1000)[0] == dissolve
+    assert overlap_with(900, 900, dissolve=100, long=1000) == 300  # a third of 900 is the floor
+    assert overlap_with(3000, 3000, dissolve=600, long=0) == 0  # off stays off
+    assert overlap_with(3000, 3000, dissolve=100, long=0) == 0

@@ -38,6 +38,7 @@ def _context(
     evidence_refs: frozenset[str],
     menu_terms: Mapping[str, str] | None,
     video_format: str | None,
+    manual_effects: bool = False,
 ) -> PlanningContext:
     return PlanningContext(
         pillar=pillar,
@@ -49,6 +50,7 @@ def _context(
         voiceover_allowed=True,
         music_asset_ids=music_asset_ids,
         video_format=video_format,
+        manual_effects=manual_effects,
     )
 
 
@@ -84,6 +86,7 @@ def make_effect_draft(
     evidence_refs: frozenset[str] = frozenset(),
     menu_terms: Mapping[str, str] | None = None,
     video_format: str | None = None,
+    manual_effects: bool = False,
     **kwargs: Any,
 ) -> TimelineDraft:
     """`make_draft` with `edit(raw)` applied to Claude's raw answer before validation: how tests
@@ -97,5 +100,6 @@ def make_effect_draft(
         evidence_refs=evidence_refs,
         menu_terms=menu_terms,
         video_format=video_format,
+        manual_effects=manual_effects,
     )
     return validate_output(TimelineDraft, raw, ctx)

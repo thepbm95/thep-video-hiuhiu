@@ -336,6 +336,16 @@ describe("cụm chữ tô nổi: chọn bằng từ", () => {
     expect(textReducer(state, { type: "setHighlight", index: 0, phrase: "tôm" })).toBe(state);
   });
 
+  it("Xếp từng từ + bóng mờ giữ cụm nhấn của kịch bản (không tự thêm, không bỏ), kiểu khác bỏ cụm", () => {
+    const stack = createTextState([makeOverlay({ text, style: "body", animation: "stack_ghost", highlight_text: "cá lăng" })]);
+    const same = textReducer(stack, { type: "setAnimation", index: 0, animation: "stack_ghost" });
+    expect(same.overlays[0].highlight_text).toBe("cá lăng");
+    const bare = textReducer(createTextState([makeOverlay({ text, style: "body" })]), { type: "setAnimation", index: 0, animation: "stack_ghost" });
+    expect("highlight_text" in bare.overlays[0]).toBe(false);
+    const off = textReducer(stack, { type: "setAnimation", index: 0, animation: "fade" });
+    expect("highlight_text" in off.overlays[0]).toBe(false);
+  });
+
   it("chọn Tô nổi mà chưa có cụm: lấy từ đầu của chữ để người dùng chỉnh tiếp", () => {
     const state = textReducer(createTextState([makeOverlay({ text, style: "body" })]), { type: "setAnimation", index: 0, animation: "highlight" });
     expect(state.overlays[0].highlight_text).toBe("Chả");

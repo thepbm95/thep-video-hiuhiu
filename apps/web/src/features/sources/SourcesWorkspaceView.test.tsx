@@ -14,7 +14,7 @@ describe("Kho clip: danh sách, tiến độ xử lý và tab Tìm cảnh", () =
     vi.clearAllMocks();
     window.history.replaceState(null, "", "/sources");
     vi.mocked(api.getSettings).mockResolvedValue({ effective: {} } as api.SettingsOut);
-    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0, warnings: [] });
     const stage = { queued: 0, running: 1, succeeded: 2, failed: 0, total: 3 };
     vi.mocked(api.getJobCountsByKind).mockResolvedValue({ source_import: stage, source_analyze: stage, source_index: stage });
     vi.mocked(api.searchScenes).mockResolvedValue([]);

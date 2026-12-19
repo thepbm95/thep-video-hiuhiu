@@ -156,9 +156,21 @@ def test_an_overlay_placement_outside_the_ranges_is_rejected() -> None:
 
 
 def test_the_text_looks_are_one_to_thirty_one_without_sixteen_plus_16b_and_16c() -> None:
-    expected = {str(n) for n in range(1, 32)} - {"16"} | {"16b", "16c"}
+    expected = (
+        {str(n) for n in range(1, 32)} - {"16"}
+        | {"16b", "16c"}
+        | {
+            "m1",
+            "m2",
+            "m6",
+            "m7",
+            "m8",
+            "m9",
+            "m12",
+        }
+    )
     assert set(LOOK_IDS) == expected
-    assert len(LOOK_IDS) == 32
+    assert len(LOOK_IDS) == 39  # 32 + the seven chu-moi looks
 
 
 @pytest.mark.parametrize("look", sorted({str(n) for n in range(1, 32)} - {"16"} | {"16b", "16c"}))

@@ -18,7 +18,7 @@ const source = (id: string, caption: string | null, over: Partial<api.SourceOut>
   thumbnail_url: `/api/media/keyframe-${id}-1`,
   ...over,
 });
-const page = (items: api.SourceOut[]): api.SourcePage => ({ items, total: items.length, limit: 200, offset: 0 });
+const page = (items: api.SourceOut[]): api.SourcePage => ({ items, total: items.length, limit: 200, offset: 0, warnings: [] });
 const dialog = () => screen.getByRole("dialog", { name: "Tự chọn clip" });
 
 describe("ClipPicker (Tự chọn clip)", () => {

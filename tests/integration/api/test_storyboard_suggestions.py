@@ -110,7 +110,7 @@ def test_using_a_suggestion_is_kept_in_the_board_and_written_as_a_hop_event(env:
     [suggestion] = response.json()["shots"][0]["suggestions"]
     assert suggestion == {
         "kind": "threejs",
-        "value": "steam3",
+        "value": "carousel",
         "reason": "Hơi nóng bay lên",
         "used": True,
     }
@@ -129,8 +129,8 @@ def test_using_a_suggestion_is_kept_in_the_board_and_written_as_a_hop_event(env:
     assert event.scene_ref == library.scene_ids[0]
     assert event.target_ref == "suggestion:shot0:0"
     assert event.actor_name == "Linh"
-    assert event.before == {"used": False, "kind": "threejs", "value": "steam3"}
-    assert event.after == {"used": True, "kind": "threejs", "value": "steam3"}
+    assert event.before == {"used": False, "kind": "threejs", "value": "carousel"}
+    assert event.after == {"used": True, "kind": "threejs", "value": "carousel"}
 
 
 def test_skipping_a_suggestion_is_a_bo_event_and_changes_nothing_else(env: ApiEnv) -> None:
@@ -141,8 +141,8 @@ def test_skipping_a_suggestion_is_a_bo_event_and_changes_nothing_else(env: ApiEn
     assert response.json()["shots"][0]["suggestions"][0]["used"] is False
     [event] = suggestion_events(env)
     assert event.verdict == "bo"
-    assert event.before == {"used": False, "kind": "threejs", "value": "steam3"}
-    assert event.after == {"used": False, "kind": "threejs", "value": "steam3"}
+    assert event.before == {"used": False, "kind": "threejs", "value": "carousel"}
+    assert event.after == {"used": False, "kind": "threejs", "value": "carousel"}
     assert stored(env, concept_id) == before  # the board is byte for byte what it was
 
 
@@ -197,3 +197,58 @@ def test_a_board_without_decisions_is_read_exactly_as_before(env: ApiEnv) -> Non
     body = get(env, concept_id).json()
     assert body["shots"][0]["suggestions"][0]["used"] is False
     assert suggestion_events(env) == []
+
+
+# ---- an older board that still carries steam3 (the hot steam is off) ---------------------------
+
+
+def store_old_steam3_then_curl(env: ApiEnv, concept_id: uuid.UUID) -> None:
+    """A board saved before the steam was dropped: its first suggestion is steam3, then curl."""
+    with env.factory() as session:
+        concept = session.get(Concept, concept_id)
+        assert concept is not None and concept.data is not None
+        data = copy.deepcopy(dict(concept.data))
+        data["storyboard"]["shots"][0]["suggestions"] = [
+            {"kind": "threejs", "value": "steam3", "reason": "Hơi nóng bốc lên"},
+            {"kind": "threejs", "value": "curl", "reason": "Lật trang sang món sau"},
+        ]
+        concept.data = data
+        session.commit()
+
+
+def test_an_old_board_keeps_the_stored_index_of_each_suggestion(env: ApiEnv) -> None:
+    concept_id, _ = seed_idea(env)
+    store_old_steam3_then_curl(env, concept_id)
+    shown = get(env, concept_id).json()["shots"][0]["suggestions"]
+    assert [item["value"] for item in shown] == ["steam3", "curl"]  # the web hides steam3 itself
+
+
+def test_using_curl_on_an_old_board_marks_curl_and_leaves_steam3(env: ApiEnv) -> None:
+    concept_id, _ = seed_idea(env)
+    store_old_steam3_then_curl(env, concept_id)
+    shown = get(env, concept_id).json()["shots"][0]["suggestions"]
+    position = next(i for i, item in enumerate(shown) if item["value"] == "curl")
+    response = decide(env, concept_id, 0, position, True)
+    assert response.status_code == 200, response.text
+    items = stored(env, concept_id)["storyboard"]["shots"][0]["suggestions"]
+    assert [(i["value"], i.get("used", False)) for i in items] == [
+        ("steam3", False),
+        ("curl", True),
+    ]
+    [event] = suggestion_events(env)
+    assert event.verdict == "hop"
+    assert event.target_ref == f"suggestion:shot0:{position}"
+    assert event.after == {"used": True, "kind": "threejs", "value": "curl"}
+
+
+def test_using_steam3_is_refused(env: ApiEnv) -> None:
+    concept_id, _ = seed_idea(env)
+    store_old_steam3_then_curl(env, concept_id)
+    before = stored(env, concept_id)
+    refused = decide(env, concept_id, 0, 0, True)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "suggestion_retired"
+    assert not find_banned_words(refused.json()["error"]["message"])
+    assert suggestion_events(env) == []
+    assert stored(env, concept_id) == before
+    assert decide(env, concept_id, 0, 0, False).status_code == 200  # skipping it stays possible

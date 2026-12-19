@@ -491,6 +491,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/detector-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Detector Terms */
+        get: operations["detector-terms_get_detector_terms"];
+        /** Put Detector Terms */
+        put: operations["detector-terms_put_detector_terms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/detector-terms/compose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compose Detector Terms
+         * @description Ask the AI again for the catalog now approved (one call). An error of the AI, or no AI tool
+         *     on this machine, is not an error here: the list falls back to the default (or a person's list
+         *     stays) and the response carries the warning. The industry is checked first (409 for food).
+         *
+         *     A composition that does not produce a new list has a warning of its own (`compose_*`): the
+         *     AI failed and the person's list stays, there was no catalog to compose from, or the list or
+         *     the catalog changed while the AI was thinking and its answer was dropped.
+         */
+        post: operations["detector-terms_compose_detector_terms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dish-labels/clips": {
         parameters: {
             query?: never;
@@ -933,6 +977,62 @@ export interface paths {
         put?: never;
         /** Retire Music */
         post: operations["music_retire_music"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["project_get_project"];
+        /** Save Project */
+        put: operations["project_save_project"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project/knowledge/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Project Knowledge
+         * @description Approve the knowledge file as it is now. The server records its path and sha256 apart from
+         *     the profile; a changed or missing file is no longer approved.
+         */
+        post: operations["project_approve_project_knowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Questions */
+        get: operations["project_get_project_questions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1934,7 +2034,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            animation: "none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch";
+            animation: "none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch" | "stack_ghost";
             /** End Ms */
             end_ms: number;
             /** Highlight Text */
@@ -2080,7 +2180,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch";
+            id: "none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch" | "stack_ghost";
             /** Label */
             label: string;
         };
@@ -2419,6 +2519,42 @@ export interface components {
              */
             review_id: string;
             status: components["schemas"]["RenderStatus"];
+        };
+        /** DetectorTermsOut */
+        DetectorTermsOut: {
+            /**
+             * Catalog Changed
+             * @default false
+             */
+            catalog_changed: boolean;
+            /** Catalog Hash */
+            catalog_hash?: string | null;
+            /** Composed At */
+            composed_at?: string | null;
+            /** Editable */
+            editable: boolean;
+            filtered?: components["schemas"]["FilterOut"] | null;
+            /** Industry */
+            industry: string;
+            /** Max Terms */
+            max_terms: number;
+            /** Min Score */
+            min_score?: number | null;
+            /** Min Score Note */
+            min_score_note?: string | null;
+            /** Regions Version */
+            regions_version: string;
+            /** Source */
+            source: string;
+            /** Stale Scenes */
+            stale_scenes: number;
+            /** Terms */
+            terms: components["schemas"]["TermOut"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["WarningOut"][];
         };
         /** DishClipDetail */
         DishClipDetail: {
@@ -2882,6 +3018,37 @@ export interface components {
             message: string;
         };
         /**
+         * FilterOut
+         * @description What the check dropped or added to a list that was sent (PUT).
+         */
+        FilterOut: {
+            /**
+             * Abstract
+             * @default []
+             */
+            abstract: string[];
+            /**
+             * Added
+             * @default []
+             */
+            added: string[];
+            /**
+             * Cut
+             * @default []
+             */
+            cut: string[];
+            /**
+             * Duplicate
+             * @default []
+             */
+            duplicate: string[];
+            /**
+             * Invalid
+             * @default []
+             */
+            invalid: string[];
+        };
+        /**
          * FlowFrame
          * @description One real picture: the n-th keyframe (1-based) of a scene in the library, and the file it
          *     was copied to inside the package.
@@ -3153,7 +3320,7 @@ export interface components {
             /** Source Out Ms */
             source_out_ms?: number | null;
             /** Transition Out */
-            transition_out?: ("cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain") | null;
+            transition_out?: ("cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "zoom_strong" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain") | null;
         };
         /**
          * JobKind
@@ -3254,6 +3421,18 @@ export interface components {
              */
             succeeded: number;
         };
+        /**
+         * KnowledgeState
+         * @description Where the project knowledge file is. Whether it is approved is NOT here (see
+         *     `approve_knowledge`): `approved` and `approved_sha256` of an old file or an input are dropped.
+         */
+        KnowledgeState: {
+            /**
+             * Path
+             * @default kien-thuc-du-an.json
+             */
+            path: string;
+        };
         /** LayoutProblemOut */
         LayoutProblemOut: {
             /** Code */
@@ -3276,6 +3455,24 @@ export interface components {
             style?: string | null;
             /** Text */
             text?: string | null;
+        };
+        /**
+         * LibraryWarningOut
+         * @description A warning about the whole clip library, not one clip. `regions_low_main`: the detector
+         *     found no main object in half the scenes or more (`share` of `scenes`). `no_catalog`,
+         *     `ai_failed`, `ai_unusable`: the detector is still asking the default word list ("mặc định an
+         *     toàn") because the AI has not written the project's own; these carry no share or scene count
+         *     (both null). Both kinds can be present together.
+         */
+        LibraryWarningOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Scenes */
+            scenes?: number | null;
+            /** Share */
+            share?: number | null;
         };
         /** Lineage */
         Lineage: {
@@ -3608,6 +3805,134 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /** ProfileProblem */
+        ProfileProblem: {
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ProjectProfile
+         * @description What one install is for. Every field has a default; none is invented.
+         */
+        ProjectProfile: {
+            /** Ai Provider */
+            ai_provider?: ("claude" | "codex" | "agy") | null;
+            /** Brand Colors */
+            brand_colors?: string[];
+            /**
+             * Catalog Path
+             * @default
+             */
+            catalog_path: string;
+            /** Channels */
+            channels?: string[];
+            /**
+             * Clips Dir
+             * @default
+             */
+            clips_dir: string;
+            /**
+             * Ghi Chu
+             * @default
+             */
+            ghi_chu: string;
+            /**
+             * House Rules Path
+             * @default
+             */
+            house_rules_path: string;
+            /** Industry */
+            industry?: ("food" | "general") | null;
+            /**
+             * Industry Description
+             * @default
+             */
+            industry_description: string;
+            knowledge?: components["schemas"]["KnowledgeState"];
+            /**
+             * Logo Path
+             * @default
+             */
+            logo_path: string;
+            /** Missing At Source */
+            missing_at_source?: string[];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Scan Library */
+            scan_library?: boolean | null;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Thresholds */
+            thresholds?: {
+                [key: string]: number;
+            };
+            /** Video Goals */
+            video_goals?: string[];
+            /**
+             * Voice
+             * @default
+             */
+            voice: string;
+        };
+        /** ProjectView */
+        ProjectView: {
+            /** Configured */
+            configured: boolean;
+            /** Exists */
+            exists: boolean;
+            /** File Name */
+            file_name?: string | null;
+            /**
+             * Industry In Force
+             * @enum {string}
+             */
+            industry_in_force: "food" | "general";
+            /**
+             * Industry Source
+             * @enum {string}
+             */
+            industry_source: "env" | "profile" | "default";
+            /**
+             * Knowledge Status
+             * @default chua-co
+             * @enum {string}
+             */
+            knowledge_status: "chua-co" | "cho-duyet" | "da-duyet" | "da-sua";
+            profile?: components["schemas"]["ProjectProfile"];
+            /**
+             * Restart Needed
+             * @default false
+             */
+            restart_needed: boolean;
+            /** Warnings */
+            warnings?: components["schemas"]["ProfileProblem"][];
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /** Choices */
+            choices: string[];
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "choice" | "bool" | "list" | "colors";
+            /** Prompt */
+            prompt: string;
+            /** Required */
+            required: boolean;
         };
         /** RemoveSceneOp */
         RemoveSceneOp: {
@@ -3974,6 +4299,12 @@ export interface components {
             display_name?: string | null;
             /** Expires At */
             expires_at?: string | null;
+            /** Industry */
+            industry?: ("food" | "general") | null;
+            /** Seg Enabled */
+            seg_enabled?: boolean | null;
+            /** Seg Notice */
+            seg_notice?: string | null;
             /** User Id */
             user_id?: string | null;
         };
@@ -4031,7 +4362,7 @@ export interface components {
              * Transition
              * @enum {string}
              */
-            transition: "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain";
+            transition: "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "zoom_strong" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain";
         };
         /** SettingError */
         SettingError: {
@@ -4247,6 +4578,11 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["LibraryWarningOut"][];
         };
         /**
          * SourceScopeIn
@@ -4485,6 +4821,44 @@ export interface components {
              */
             timeline_id: string;
         };
+        /** TermBody */
+        TermBody: {
+            /**
+             * Role
+             * @default main
+             * @enum {string}
+             */
+            role: "main" | "round" | "person";
+            /** Term */
+            term: string;
+        };
+        /**
+         * TermOut
+         * @description A word of the list as the detector uses it. `min_score` is the score a box needs to be
+         *     kept: the real floor of this word (an object 0,25 or the global floor when higher, a face 0,12,
+         *     a person 0,25, or the floor the user approved), `min_score_source` says whether it is a
+         *     "default" (mặc định an toàn, not measured on this project's clips) or "approved". Null for
+         *     food (its own floors are in the restaurant pack).
+         */
+        TermOut: {
+            /** Min Score */
+            min_score?: number | null;
+            /** Min Score Source */
+            min_score_source?: ("default" | "approved") | null;
+            /**
+             * Role
+             * @default main
+             * @enum {string}
+             */
+            role: "main" | "round" | "person";
+            /** Term */
+            term: string;
+        };
+        /** TermsIn */
+        TermsIn: {
+            /** Terms */
+            terms: components["schemas"]["TermBody"][];
+        };
         /** TextChange */
         TextChange: {
             after?: components["schemas"]["TextState"] | null;
@@ -4515,20 +4889,20 @@ export interface components {
          * TextPatch
          * @description One text of the video (by its index in the text track). A field that is left out stays;
          *     `placement`, `look` and `accent` set to null go back to the style's own. `animation` (how the
-         *     text appears) is one of the format's own (`fmt.allowed_animations`); null or left out keeps it.
+         *     text appears) is one of the format's own (`fmt.editor_animations`); null or left out keeps it.
          *     `highlight_text` is the phrase "highlight" (or "marker") colours.
          */
         TextPatch: {
             /** Accent */
             accent?: ("vi_an_brown" | "earth_brown" | "earth_orange" | "beige") | null;
             /** Animation */
-            animation?: ("none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch") | null;
+            animation?: ("none" | "pop" | "fade" | "typewriter" | "highlight" | "wave" | "bounce" | "slide_in" | "shake_text" | "color_shift" | "karaoke" | "slam" | "marker" | "punch" | "stack_ghost") | null;
             /** Highlight Text */
             highlight_text?: string | null;
             /** Index */
             index: number;
             /** Look */
-            look?: ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15" | "16b" | "16c" | "17" | "18" | "19" | "20" | "21" | "22" | "23" | "24" | "25" | "26" | "27" | "28" | "29" | "30" | "31") | null;
+            look?: ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15" | "16b" | "16c" | "17" | "18" | "19" | "20" | "21" | "22" | "23" | "24" | "25" | "26" | "27" | "28" | "29" | "30" | "31" | "m1" | "m2" | "m6" | "m7" | "m8" | "m9" | "m12") | null;
             placement?: components["schemas"]["Placement"] | null;
             /** Text */
             text?: string | null;
@@ -4811,7 +5185,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain";
+            id: "cut" | "match_cut" | "dissolve" | "fade_black" | "slide" | "zoom" | "zoom_strong" | "slide_right" | "slide_up" | "slide_down" | "wipe_left" | "wipe_right" | "circle_open" | "circle_close" | "fade_white" | "blur" | "radial" | "pixelize" | "whip" | "zoom_through" | "flash_hit" | "spin" | "cube_flip" | "light_leak" | "lens_warp" | "split_curtain";
             /** Label */
             label: string;
             /** Strong */
@@ -4895,6 +5269,13 @@ export interface components {
             sample_url?: string | null;
             /** Voice */
             voice: string;
+        };
+        /** WarningOut */
+        WarningOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
         };
         /** ApproveIn */
         vian_studio__api__routes__claims__ApproveIn: {
@@ -5689,6 +6070,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "detector-terms_get_detector_terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectorTermsOut"];
+                };
+            };
+        };
+    };
+    "detector-terms_put_detector_terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectorTermsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "detector-terms_compose_detector_terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectorTermsOut"];
                 };
             };
         };
@@ -6517,6 +6971,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_get_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_save_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_approve_project_knowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    project_get_project_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOut"][];
                 };
             };
         };

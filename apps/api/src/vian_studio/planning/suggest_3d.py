@@ -27,9 +27,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from vian_studio.ai.base import AiProvider, AiRequest
+from vian_studio.industry import rewrite_text, versioned
 from vian_studio.planning.display_text import is_display_safe
 from vian_studio.planning.effects import MAX_STRONG_TRANSITIONS, SOFT_TRANSITIONS
 from vian_studio.planning.prompts import data_block
+from vian_studio.planning.schemas import THREEJS_OFF
 from vian_studio.rendering.filtergraph import (
     DEFAULT_LONG_DISSOLVE_MS,
     SitePlan,
@@ -46,7 +48,7 @@ from vian_studio.rendering.threejs.graph import (
     scene_cues,
 )
 
-SUGGEST_3D_VERSION = "suggest-3d-v1"
+SUGGEST_3D_VERSION = "suggest-3d-v2"  # v2: the rows no longer carry "steam" (steam is off)
 PURPOSE = "suggest_3d"
 COST_LABEL = "Miễn phí, chạy tại máy"
 MAX_SUGGESTIONS = 3
@@ -66,7 +68,7 @@ ASSUMED_FRAME = (1080, 1920)
 
 Kind = Literal["transition_3d", "overlay_3d"]
 # steam3 is not proposed any more (steam was dropped); old drafts keep it.
-PROPOSED_OVERLAYS_3D: tuple[str, ...] = tuple(o for o in OVERLAYS_3D if o != "steam3")
+PROPOSED_OVERLAYS_3D: tuple[str, ...] = tuple(o for o in OVERLAYS_3D if o not in THREEJS_OFF)
 EFFECTS: tuple[str, ...] = (*TRANSITIONS_3D, *PROPOSED_OVERLAYS_3D)
 # What staff read (the same names as the storyboard's 3D suggestions, web `THREEJS_LABELS`).
 EFFECT_LABELS: dict[str, str] = {
@@ -314,6 +316,7 @@ def site_plan(
         dissolve_ms,
         None if text_windows is None else logo_clear,
         long_dissolve_ms,
+        steam_on=False,  # the user dropped steam: an old draft's steam3 is left out, as drawn
     )
 
 
@@ -341,7 +344,7 @@ def refusal(  # noqa: PLR0911, PLR0913
     if isinstance(index, bool) or not 0 <= index < len(clips):
         return "no such clip"
     clip = clips[index]
-    if clip.get(kind):
+    if clip.get(kind) and clip.get(kind) not in THREEJS_OFF:  # an old steam3 is not drawn: no one
         return "the clip already has one"
     if not _single(clip):
         return "only on a one-picture clip"
@@ -486,8 +489,6 @@ def _row(index: int, clip: Mapping[str, Any], here: SceneFacts, can: list[str]) 
     cues = _cues(clip, here)
     if cues is not None and cues.fire:
         row["fire"] = True
-    if cues is not None and cues.steam_at is not None:
-        row["steam"] = True
     if here.has_text:
         row["own_text"] = True
     if here.tags:
@@ -545,8 +546,8 @@ def build_request(
         prompt = _prompt(rows, strong_left)
     return AiRequest(
         purpose=PURPOSE,
-        prompt_version=SUGGEST_3D_VERSION,
-        system=SYSTEM_3D,
+        prompt_version=versioned(SUGGEST_3D_VERSION),
+        system=rewrite_text(SYSTEM_3D),
         prompt=prompt,
         schema=SCHEMA,
     )

@@ -23,6 +23,12 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
+from vian_studio.industry import localize_format
+
+# Stored timelines and the hand editor also accept these. Keep the planner's
+# per-format text_animations (and therefore its prompt) unchanged.
+MANUAL_ANIMATIONS = frozenset({"stack_ghost"})
+
 FormatKey = Literal[
     "story", "top3", "slow_closeup", "kitchen", "guest_pov", "space", "fast_montage"
 ]
@@ -33,6 +39,7 @@ Transition = Literal[
     "fade_black",
     "slide",
     "zoom",
+    "zoom_strong",
     "slide_right",
     "slide_up",
     "slide_down",
@@ -63,6 +70,7 @@ LookId = Literal[
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
     "16b", "16c", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28",
     "29", "30", "31",
+    "m1", "m2", "m6", "m7", "m8", "m9", "m12",
 ]  # fmt: skip
 # The four accent colours of the editor's palette (warm brown, earth brown, earth orange, beige).
 AccentId = Literal["vi_an_brown", "earth_brown", "earth_orange", "beige"]
@@ -75,9 +83,12 @@ LOOK_IDS: tuple[str, ...] = get_args(LookId)
 # still picks any of the 32 by hand in the editor. Left out: 5 glow (old, small), 8 handwriting (25
 # does it better), 13 stamp (a near twin of 7, which stays), 14 chalkboard (everyday), 17 comment
 # bubble (only for comment clips), 19 hollow letters, 21 neon (pink clashes with the food), 24 retro
-# (busy marks), 26 shuffle (techy).
+# (busy marks), 26 shuffle (techy). The four chu-moi looks (m1 mixed fonts, m2 word stack, m7 arc,
+# m9 fly-in) and the three of B1b (m6 gradient title with glints, m8 scattered words, m12 picture
+# in a cloud) need a scene check first (`rendering/chu_moi_place`), so the AI does not see them
+# until the planner (B5) offers them under that check.
 AI_EXCLUDED_LOOK_IDS: frozenset[str] = frozenset(
-    {"5", "8", "13", "14", "17", "19", "21", "24", "26"}
+    {"5", "8", "13", "14", "17", "19", "21", "24", "26", "m1", "m2", "m6", "m7", "m8", "m9", "m12"}
 )
 AI_LOOK_IDS: tuple[str, ...] = tuple(i for i in LOOK_IDS if i not in AI_EXCLUDED_LOOK_IDS)
 ACCENT_IDS: tuple[str, ...] = get_args(AccentId)
@@ -134,7 +145,13 @@ class VideoFormat:
 
     @property
     def allowed_animations(self) -> frozenset[str]:
+        """What the AI may choose (its prompt, schema and repair messages)."""
         return self.text_animations | {"none"}
+
+    @property
+    def editor_animations(self) -> frozenset[str]:
+        """What a person may choose (editor, API) and what a stored timeline may hold."""
+        return self.allowed_animations | MANUAL_ANIMATIONS
 
     @property
     def allowed_motions(self) -> frozenset[str]:
@@ -155,6 +172,9 @@ class VideoFormat:
 
 _ALL_CUTS = frozenset({"cut", "match_cut"})
 
+# The catalogue is the food (restaurant) wording. Read it through `format_for` / `all_formats` for
+# the
+# words of the industry in force; the dict itself is never copied or iterated outside this module.
 FORMATS: dict[str, VideoFormat] = {
     fmt.key: fmt
     for fmt in (
@@ -243,6 +263,7 @@ FORMATS: dict[str, VideoFormat] = {
             | {
                 "slide",
                 "zoom",
+                "zoom_strong",
                 "slide_right",
                 "slide_up",
                 "wipe_left",
@@ -480,6 +501,7 @@ FORMATS: dict[str, VideoFormat] = {
             transitions=_ALL_CUTS
             | {
                 "zoom",
+                "zoom_strong",
                 "slide_right",
                 "slide_up",
                 "slide_down",
@@ -506,6 +528,7 @@ FORMATS: dict[str, VideoFormat] = {
     )
 }
 
+
 # Preference order inside a pillar: ties in "Để AI chọn" go to the earlier one, so a library
 # with no history plans exactly what it planned before formats existed (story / space).
 PILLAR_FORMATS: dict[str, tuple[str, ...]] = {
@@ -514,8 +537,20 @@ PILLAR_FORMATS: dict[str, tuple[str, ...]] = {
 }
 
 
+def format_for(key: object, industry: str | None = None) -> VideoFormat | None:
+    """The format `key` with the name, description and beat formula of `industry` (default: the
+    one in force, vian_studio/industry.py); None for an unknown key. Food: the catalogue object."""
+    found = FORMATS.get(key) if isinstance(key, str) else None
+    return None if found is None else localize_format(found, industry)
+
+
+def all_formats(industry: str | None = None) -> dict[str, VideoFormat]:
+    """Every format by key, in the words of `industry` (a new dict each call)."""
+    return {key: localize_format(fmt, industry) for key, fmt in FORMATS.items()}
+
+
 def get_format(key: object) -> VideoFormat | None:
-    return FORMATS.get(key) if isinstance(key, str) else None
+    return format_for(key)
 
 
 def resolve_format(key: object, pillar: str | None) -> VideoFormat | None:
@@ -524,7 +559,7 @@ def resolve_format(key: object, pillar: str | None) -> VideoFormat | None:
     if found is not None:
         return found
     legacy = LEGACY_FORMAT_BY_PILLAR.get(pillar or "")
-    return FORMATS[legacy] if legacy else None
+    return format_for(legacy) if legacy else None
 
 
 def format_of(stored: Mapping[str, Any] | None, pillar: object) -> str | None:

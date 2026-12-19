@@ -29,6 +29,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+from vian_studio.rendering.chu_moi_opts import CHU_MOI_LOOKS
 from vian_studio.rendering.font_packs import FONT_PACKS
 from vian_studio.rendering.text_looks import (
     CREAM,
@@ -630,6 +631,12 @@ class LookPiece:
     y: int
     kind: str
     order: int
+    # B1: numbers a motion needs (the turn of a letter on an arc, the blur of a flying word ...);
+    # empty for the looks of T11e.
+    meta: tuple[tuple[str, float], ...] = ()
+
+    def meta_value(self, name: str, default: float = 0.0) -> float:
+        return dict(self.meta).get(name, default)
 
     @property
     def file_name(self) -> str:
@@ -645,6 +652,10 @@ def look_pieces(request: LookRequest) -> tuple[LookPiece, ...]:
     """The pieces of looks 9, 10, 27 and 30, placed on the one picture `render_look` draws for the
     same request (same drawing, same positions); empty for every other look."""
     request.validate()
+    if request.look in CHU_MOI_LOOKS:  # B1: its own module (it imports this one: local import)
+        from vian_studio.rendering.text_looks_chu_moi import chu_moi_pieces
+
+        return chu_moi_pieces(request)
     ctx = _ctx_for(request)
     if request.look in ("9", "27"):
         parts, kind = _word_parts(ctx), "word"

@@ -25,7 +25,13 @@ from vian_studio.api.dependencies import (
     get_scene_search,
 )
 from vian_studio.api.errors import conflict, not_found
-from vian_studio.api.routes.flow import FlowJobIn, FlowShotIn, prepare_flow_job, remove_package
+from vian_studio.api.routes.flow import (
+    FlowJobIn,
+    FlowShotIn,
+    prepare_flow_job,
+    refuse_flow_off,
+    remove_package,
+)
 from vian_studio.api.routes.storyboard import (
     CoverageAction,
     StoryboardCoverageOut,
@@ -211,6 +217,8 @@ def resolve_coverage(
                 "coverage_complete",
                 "Kho đã đủ cảnh cho ý tưởng này: không cần xử lý cảnh thiếu.",
             )
+        if body.action == "flow":
+            refuse_flow_off(settings)
         if body.action == "flow" and not body.confirm_cost:
             raise conflict(
                 "flow_cost_unconfirmed",

@@ -16,7 +16,7 @@ warning.
 
 import math
 import zlib
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from io import BytesIO
@@ -362,17 +362,24 @@ def place_annotations(
     pack: str | None,
     body_ms: int | None = None,
     dish_focus: Mapping[str, tuple[float, float]] | None = None,
+    undrawn: Collection[int] = frozenset(),
 ) -> tuple[list[AnnotationPlan], list[AnnotationProblem]]:
     """The annotations of every clip as pictures with their time on screen, and the ones that are
     left out (the text of an arrow is not a box, the target is inside the text, the ink leaves the
-    safe zone, too short on screen). The renderer and the render validator both use this."""
+    safe zone, too short on screen). The renderer and the render validator both use this.
+    `undrawn`: indexes (in `tracks.text`, which keep their numbers) of texts the render leaves
+    out; an arrow that starts at one is left out too."""
     plans: list[AnnotationPlan] = []
     problems: list[AnnotationProblem] = []
     texts = timeline.tracks.text
     for clip_index, clip in enumerate(timeline.tracks.video):
         for index, annotation in enumerate(clip.annotations or []):
             box: Box | None = None
-            if annotation.text_ref is not None and annotation.text_ref < len(texts):
+            if (
+                annotation.text_ref is not None
+                and annotation.text_ref < len(texts)
+                and annotation.text_ref not in undrawn
+            ):
                 layout = text_box(texts[annotation.text_ref], pack, True, layouter)
                 if layout.fits:
                     box = tuple(float(v) for v in layout.bounds)  # type: ignore[assignment]
@@ -412,7 +419,7 @@ def place_annotations(
                     annotation.draw_on,
                 )
             )
-    note_arrows(timeline, layouter, pack, body_ms, dish_focus or {}, plans, problems)
+    note_arrows(timeline, layouter, pack, body_ms, dish_focus or {}, plans, problems, undrawn)
     return plans, problems
 
 
@@ -429,6 +436,7 @@ def note_arrows(
     dish_focus: Mapping[str, tuple[float, float]],
     plans: list[AnnotationPlan],
     problems: list[AnnotationProblem],
+    undrawn: Collection[int] = frozenset(),
 ) -> None:
     """Look 18 is a note and an arrow: for every text with it, an arrow from the edge of the
     note to the dish of the clip the note starts over (`dish_focus`: the clip's scene -> the
@@ -438,7 +446,7 @@ def note_arrows(
     from vian_studio.planning.schemas import Annotation  # local: schemas imports rendering
 
     for index, overlay in enumerate(timeline.tracks.text):
-        if overlay.look != NOTE_LOOK:
+        if overlay.look != NOTE_LOOK or index in undrawn:
             continue
         clip_index = next(
             (

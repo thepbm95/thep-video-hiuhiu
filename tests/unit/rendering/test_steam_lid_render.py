@@ -146,10 +146,19 @@ def _rows(draft: TimelineDraft, regions: object) -> dict[str, Any]:
     return rows
 
 
-def _lid_warnings(draft: TimelineDraft, regions: object) -> list[ValidationIssue]:
+def _warned(
+    draft: TimelineDraft, regions: object, code: str, steam_on: bool = True
+) -> list[ValidationIssue]:
     found = _Collector()
-    TimelineValidator._warnings(found, draft, _rows(draft, regions), "story")  # type: ignore[arg-type]
-    return [issue for issue in found.issues if issue.code == "steam_needs_lid_time"]
+    rows = _rows(draft, regions)
+    TimelineValidator._warnings(found, draft, rows, "story", steam_on=steam_on)  # type: ignore[arg-type]
+    return [issue for issue in found.issues if issue.code == code]
+
+
+def _lid_warnings(
+    draft: TimelineDraft, regions: object, steam_on: bool = True
+) -> list[ValidationIssue]:
+    return _warned(draft, regions, "steam_needs_lid_time", steam_on)
 
 
 POT = {
@@ -164,6 +173,15 @@ def test_the_validator_warns_about_steam_on_a_pot_without_a_lid_moment() -> None
     assert issue.severity == "warning" and issue.path == "tracks.video[3]"
     assert issue.message.startswith("Hơi nóng ở cảnh 4 sẽ không hiện")
     assert is_display_safe(issue.message)
+
+
+def test_with_steam_off_the_validator_asks_for_no_lid_moment_and_says_the_steam_is_off() -> None:
+    assert _lid_warnings(draft_with(), POT, steam_on=False) == []
+    [off] = _warned(draft_with(), POT, "steam_off", steam_on=False)
+    assert off.severity == "warning" and off.path == "tracks.video[3]"
+    assert off.message.startswith("Hơi nóng ở cảnh 4 đang tắt")
+    assert is_display_safe(off.message)
+    assert _warned(draft_with(), POT, "steam_off") == []  # on: nothing about it being off
 
 
 def test_the_validator_is_quiet_with_a_lid_moment_or_a_bowl_or_no_regions() -> None:

@@ -63,7 +63,13 @@ from vian_studio.planning.effects import (
     apply_numerals,
     stored_scene_ids,
 )
-from vian_studio.planning.formats import FORMATS, Transition, VideoFormat, format_of, resolve_format
+from vian_studio.planning.formats import (
+    Transition,
+    VideoFormat,
+    format_for,
+    format_of,
+    resolve_format,
+)
 from vian_studio.planning.overlay_edit import (
     OverlayLayoutIn,
     OverlaysPatchIn,
@@ -225,10 +231,10 @@ class FormatTransitionsOut(BaseModel):
 @router.get("/formats/{format_id}/animations", response_model=FormatAnimationsOut)
 def format_animations(format_id: str) -> FormatAnimationsOut:
     """How a text may appear in a video format, named: "none" first, then the catalogue order."""
-    fmt = FORMATS.get(format_id)
+    fmt = format_for(format_id)
     if fmt is None:
         raise not_found("kiểu video")
-    ids = ["none", *(key for key in TEXT_ANIMATIONS if key in fmt.text_animations)]
+    ids = [key for key in TEXT_ANIMATIONS if key in fmt.editor_animations]
     return FormatAnimationsOut(
         format=fmt.key,
         name=fmt.name,
@@ -242,7 +248,7 @@ def format_animations(format_id: str) -> FormatAnimationsOut:
 @router.get("/formats/{format_id}/transitions", response_model=FormatTransitionsOut)
 def format_transitions(format_id: str) -> FormatTransitionsOut:
     """The transitions a video format uses, named, in the order of the catalogue."""
-    fmt = FORMATS.get(format_id)
+    fmt = format_for(format_id)
     if fmt is None:
         raise not_found("kiểu video")
     options = [
@@ -345,6 +351,7 @@ def _context(
         voiceover_allowed=bool(report.get("voiceover_allowed", True)),
         music_asset_ids=frozenset({str(music)} if music else ()),
         video_format=format_of(report, data.get("pillar")),
+        manual_effects=True,  # a person's edit of a stored timeline, not an AI answer
     )
 
 
@@ -1023,7 +1030,10 @@ def edit_overlays(
             state = apply_overlay_patch(
                 data,
                 body,
-                lid_time_scenes(session, [str(c.get("scene_id")) for c in _video_clips(data)]),
+                # no steam is drawn when it is off, so no lid moment is needed
+                lid_time_scenes(session, [str(c.get("scene_id")) for c in _video_clips(data)])
+                if settings.render_steam
+                else frozenset(),
                 fmt,
             )
             if not state.events:  # nothing the person asks changes anything
@@ -1246,7 +1256,11 @@ def overlay_layout(
         spans, per_clip = _source_text_under(session, settings, data)
         region_clips = _regions_under(session, settings, data)
         video = _video_clips(data)
-        lid_scenes = lid_time_scenes(session, [str(c.get("scene_id")) for c in video])
+        lid_scenes = (
+            lid_time_scenes(session, [str(c.get("scene_id")) for c in video])
+            if settings.render_steam  # steam off: it is never drawn, so it needs no lid moment
+            else frozenset()
+        )
         clip_flags = [
             OverlayLayoutClip(
                 clip_index=index,

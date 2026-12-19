@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
@@ -15,6 +15,7 @@ from vian_studio.brand.service import BrandSyncService
 from vian_studio.config import resolve_under_data_root
 from vian_studio.domain.enums import BrandSnapshotStatus, EvidenceStatus
 from vian_studio.domain.errors import MenuImportError, MenuImportRefused
+from vian_studio.intelligence.detector_refresh import refresh_after_catalog_import
 from vian_studio.models import BrandSnapshot, MenuItem
 from vian_studio.repositories import BrandSnapshotRepository
 
@@ -80,6 +81,7 @@ def _service(settings: SettingsDep, factory: FactoryDep) -> BrandSyncService:
 )
 async def import_owner_menu(
     request: Request,
+    background: BackgroundTasks,
     settings: SettingsDep,
     factory: FactoryDep,
     audit: AuditDep,
@@ -118,6 +120,9 @@ async def import_owner_menu(
         raise ApiError(422, "menu_invalid", str(exc)) from exc
     finally:
         path.unlink(missing_ok=True)
+    if settings.industry == "general":
+        # after the response; the same step the command line runs (intelligence/detector_refresh.py)
+        background.add_task(refresh_after_catalog_import, settings, factory)
     return _snapshot_out(snapshot, len(snapshot.menu_items))
 
 

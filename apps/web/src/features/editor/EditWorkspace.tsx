@@ -22,7 +22,6 @@ import ReviewTab from "./review/ReviewTab";
 import ScenePanel from "./scene/ScenePanel";
 import { clipsWithSourceText, hasSourceText } from "./sourceText";
 import SceneStrip2 from "./strip/SceneStrip2";
-import SteamLidSection from "./steam/SteamLidSection";
 import { addSceneAria } from "./strip/stripText";
 import TextView from "./text/TextView";
 import TransitionLayer from "./transition/TransitionLayer";
@@ -39,8 +38,6 @@ interface EditWorkspaceProps {
   batchRevise?: boolean;
   /** Địa chỉ video bản đang xem cho "So trước / sau". Mặc định là video của bản dựng gần nhất (`review`). */
   currentVideoUrl?: string | null;
-  /** Cờ `steamLid`: bật thì cảnh có nồi đậy vung hỏi "Vung mở ở giây nào?" và khoá nút bật khói tới khi có mốc. Mặc định theo cấu hình web (TẮT). */
-  steamLid?: boolean;
   /** Video đã được duyệt: chỉ xem. */
   locked?: boolean;
   /** Kết quả AI kiểm và video của bản dựng gần nhất (`GET /reviews/{render_id}`); không có thì chưa có bản dựng. */
@@ -62,7 +59,6 @@ export default function EditWorkspace({
   rules = null,
   batchRevise = featureFlags.editorBatchRevise,
   currentVideoUrl = null,
-  steamLid = featureFlags.steamLid,
   locked: lockedProp = false,
   review = NO_REVIEW,
   initialView = DEFAULT_EDITOR_VIEW,
@@ -233,22 +229,6 @@ export default function EditWorkspace({
             onInserted={onInserted}
             onFlowInserted={onFlowInserted}
           />
-        ) : steamLid ? (
-          <div className="flex flex-col gap-3">
-            <ScenePanel editor={editor} sourceText={selectedClip ? hasSourceText(selectedClip) : false} />
-            {editor.scenes[editor.selected] ? (
-              <SteamLidSection
-                timeline={current}
-                clipIndex={editor.selected}
-                durationMs={editor.scenes[editor.selected].durationMs}
-                startMs={editor.scenes[editor.selected].timelineInMs}
-                videoUrl={currentVideoUrl}
-                readOnly={locked}
-                onTimeline={setCurrent}
-                onEffectEdit={editor.actions.noteEffectEdit}
-              />
-            ) : null}
-          </div>
         ) : (
           <ScenePanel editor={editor} sourceText={selectedClip ? hasSourceText(selectedClip) : false} />
         )

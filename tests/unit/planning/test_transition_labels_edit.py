@@ -15,7 +15,8 @@ OWNER_NAMES: dict[str, str] = {
     "fade_black": "Tối dần rồi sáng",
     "blur": "Nhoè rồi rõ",
     "slide": "Trượt ngang",
-    "zoom": "Phóng chuyển cảnh",
+    "zoom": "Zoom nhẹ",
+    "zoom_strong": "Zoom mạnh",
     "slide_right": "Trượt sang phải",
     "slide_up": "Trượt lên trên",
     "slide_down": "Trượt xuống dưới",
@@ -43,5 +44,5 @@ def test_the_editing_route_uses_the_owners_transition_names() -> None:
 
 def test_the_names_cover_every_transition_and_tell_them_apart() -> None:
     assert set(TRANSITION_LABELS) == set(get_args(Transition))
-    assert len(TRANSITION_LABELS) == 25
-    assert len(set(TRANSITION_LABELS.values())) == 25
+    assert len(TRANSITION_LABELS) == 26
+    assert len(set(TRANSITION_LABELS.values())) == 26

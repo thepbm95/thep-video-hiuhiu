@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from vian_studio.rendering.chu_moi_opts import CHU_MOI_LOOKS
 from vian_studio.rendering.look_layout import LookText, look_text
 from vian_studio.rendering.text_looks import EXPENSIVE_LOOKS
 from vian_studio.rendering.text_looks_more import LookPiece
@@ -64,6 +65,14 @@ OWN_MOTION: dict[str, str] = {
     "10": "pieces",
     "27": "pieces",
     "30": "pieces",
+    # B1 (chu-moi): the four moves piece by piece, in look_motion_chu_moi
+    "m1": "pieces",
+    "m2": "pieces",
+    "m7": "pieces",
+    "m9": "pieces",
+    "m6": "pieces",
+    "m8": "pieces",
+    "m12": "pieces",
 }
 # motions that filtergraph draws with its own generic code (none, fade, pop, up)
 GENERIC_MOTIONS = frozenset({"none", "fade", "pop", "up"})
@@ -486,6 +495,13 @@ def piece_chains(
 ) -> tuple[list[str], str]:
     """One chain and one overlay per piece (words, letters or parts of the look), each from its
     own input; returns them and the label of the last overlaid video (vlk<number>)."""
+    if look in CHU_MOI_LOOKS:  # B1: a motion of its own (it imports this module: local import)
+        from vian_studio.rendering.look_motion_chu_moi import chu_moi_piece_chains
+
+        return chu_moi_piece_chains(
+            number=number, sources=sources, pieces=pieces, look=look, union=union,
+            centre=centre, scale=scale, fps=fps, head=head, life_ms=life_ms, start_ms=start_ms,
+        )  # fmt: skip
     chains: list[str] = []
     timing = beats(look, pieces, life_ms)
     left, top = centre[0] - union[0] / 2, centre[1] - union[1] / 2

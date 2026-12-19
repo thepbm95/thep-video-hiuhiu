@@ -157,7 +157,25 @@ def test_hollow_letters_sit_on_a_translucent_dark_backing_with_a_soft_shadow() -
 
 # ---------------------------------------------------------------- 7 or 13, the AI's list
 def test_the_ai_look_list_drops_the_looks_that_spoil_the_dish() -> None:
-    dropped = {"5", "8", "13", "14", "17", "19", "21", "24", "26"}
+    # the seven chu-moi looks wait for the planner's scene check (B5)
+    dropped = {
+        "5",
+        "8",
+        "13",
+        "14",
+        "17",
+        "19",
+        "21",
+        "24",
+        "26",
+        "m1",
+        "m2",
+        "m6",
+        "m7",
+        "m8",
+        "m9",
+        "m12",
+    }
     assert set(AI_LOOK_IDS) == set(LOOK_IDS) - dropped
     assert len(AI_LOOK_IDS) == 23
     assert "7" in AI_LOOK_IDS and "13" not in AI_LOOK_IDS  # one of the two near twins

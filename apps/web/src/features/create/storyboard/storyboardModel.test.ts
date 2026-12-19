@@ -169,6 +169,23 @@ describe("hàng của bảng", () => {
     ]);
   });
 
+  it("gợi ý hơi nóng (steam3) đã tắt thì ẩn, các gợi ý khác giữ chỉ số của máy chủ", () => {
+    const rows = buildRows(
+      board([
+        shot(2, {
+          suggestions: [
+            { kind: "threejs", value: "steam3", reason: "Hơi nóng", used: false },
+            { kind: "threejs", value: "sparks2", reason: "Lửa to", used: false },
+          ],
+        }),
+      ]),
+      null
+    );
+    expect(rows[0].suggestions.map((item) => [item.label, item.position])).toEqual([
+      ["Gợi ý 3D: Tia lửa theo nhịp đảo", 1],
+    ]);
+  });
+
   it("mã 3D lạ hoặc mã hiệu ứng lạ không lộ ra: nhãn chung", () => {
     expect(threejsLabel("mystery_code")).toBe("Hiệu ứng 3D");
     expect(effectText({ effect: "mystery_motion", look: null })).toBe("Không có");

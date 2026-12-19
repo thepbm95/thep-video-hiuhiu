@@ -31,6 +31,14 @@ ml = [
     "transformers>=4.45",
     "torch>=2.4",
 ]
+# Cut-out text looks (styles 4 and 5, rendering/segmentation.py), imported lazily: `uv sync --inexact
+# --extra ml --extra seg`. Without it the studio never picks them (seg_extra_missing). The model
+# file (BiRefNet General Lite, ONNX) is NOT in the package: rembg downloads it on the first render
+# (docs/models-birefnet.md).
+seg = [
+    "rembg>=2.0.60",
+    "onnxruntime>=1.20",
+]
 
 [dependency-groups]
 dev = [
@@ -50,6 +58,7 @@ packages = ["apps/api/src/vian_studio"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["apps/api/src", "."]
+markers = ["slow: needs a model file or a long run; skipped when it is not on the machine"]
 
 [tool.ruff]
 line-length = 100
@@ -63,3 +72,8 @@ select = ["E", "F", "I", "UP", "B"]
 python_version = "3.12"
 strict = true
 mypy_path = "apps/api/src"
+
+[[tool.mypy.overrides]]
+# Optional extra `seg`: untyped when installed, absent on a default install. Same result either way.
+module = ["rembg", "rembg.*", "onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true

@@ -32,7 +32,7 @@ function Harness() {
 describe("SourcePicker: hộp Tự chọn clip", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 200, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 200, offset: 0, warnings: [] });
   });
 
   it("đóng hộp (Escape, Huỷ hay Xong) thì con trỏ quay về nút Chọn clip", async () => {

@@ -62,9 +62,9 @@ describe("Không còn chữ kỹ thuật ở giao diện thường", () => {
     vi.mocked(api.getReviews).mockResolvedValue({ items: [], total: 3, limit: 1, offset: 0 });
     const stage = { queued: 1, running: 0, succeeded: 0, failed: 0, total: 1 };
     vi.mocked(api.getJobCountsByKind).mockResolvedValue({ source_import: stage, source_analyze: stage, source_index: stage });
-    vi.mocked(api.getTimelines).mockResolvedValue({ items: [], total: 0, limit: 200, offset: 0 });
+    vi.mocked(api.getTimelines).mockResolvedValue({ items: [], total: 0, limit: 200, offset: 0, warnings: [] });
     vi.mocked(api.getConcepts).mockResolvedValue([]);
-    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0, warnings: [] });
     vi.mocked(api.getSettings).mockResolvedValue({ effective: {} } as api.SettingsOut);
   });
   afterEach(() => window.history.replaceState(null, "", "/"));
@@ -182,7 +182,7 @@ describe("Không còn mã snake_case ở các màn đã truy (D1)", () => {
   });
 
   it("Kho clip: thẻ clip nói nền tảng và chất lượng bằng tiếng Việt", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [source()], total: 1, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [source()], total: 1, limit: 50, offset: 0, warnings: [] });
     const { container } = render(<SourcesListView />);
     await screen.findByText("Clip chả tôm");
     expectNoTechnicalCode(container);

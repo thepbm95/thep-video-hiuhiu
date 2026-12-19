@@ -58,10 +58,11 @@ CLIPS_DESCRIPTION = (
 )
 
 
-def timeline_answer_schema() -> dict[str, Any]:
+def timeline_answer_schema(*, with_effects: bool = False) -> dict[str, Any]:
     """The schema of the compact answer the planner writes: `TimelineDraft` without the derived
-    fields, and a beat is `role`, `clips` (a count) and `description`."""
-    schema = json_schema_for(TimelineDraft, hide_derived=True)
+    fields, and a beat is `role`, `clips` (a count) and `description`. `with_effects`: the effect
+    handbook is in the prompt, so `scene_effects` is part of the answer."""
+    schema = json_schema_for(TimelineDraft, hide_derived=True, with_effects=with_effects)
     beat = schema["properties"]["beats"]["items"]
     shown = beat["properties"]
     beat["properties"] = {

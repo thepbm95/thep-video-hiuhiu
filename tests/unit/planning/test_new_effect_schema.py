@@ -60,7 +60,7 @@ def clip(**fields: Any) -> dict[str, Any]:
 
 
 def test_the_new_values_are_appended_after_the_old_ones() -> None:
-    assert TEXT_ANIMATIONS[-3:] == ("slam", "marker", "punch")
+    assert TEXT_ANIMATIONS[-4:] == ("slam", "marker", "punch", "stack_ghost")
     assert MOTIONS[-6:] == (
         "freeze_push",
         "speed_ramp",

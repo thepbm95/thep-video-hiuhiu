@@ -33,8 +33,9 @@ import json
 import logging
 import os
 import shutil
+import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -46,7 +47,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vian_studio.brand.restaurant import load_restaurant_info, map_file
 from vian_studio.config import Settings, resolve_under_data_root
-from vian_studio.domain.enums import RenderStatus, SourceOrigin, TimelineValidationStatus
+from vian_studio.domain.enums import (
+    EvidenceStatus,
+    RenderStatus,
+    SourceOrigin,
+    TimelineValidationStatus,
+)
 from vian_studio.domain.errors import InvalidMediaError, NotFoundError, UnsafePathError
 from vian_studio.domain.fingerprint import timeline_fingerprint
 from vian_studio.intelligence.corrections import removed_by_scene, strip_dishes
@@ -77,11 +83,14 @@ from vian_studio.planning.schemas import (
 )
 from vian_studio.planning.schemas import Timeline as SchemaTimeline
 from vian_studio.rendering.audio_policy import music_asset_id
+from vian_studio.rendering.chu_moi_opts import CHU_MOI_LOOKS
+from vian_studio.rendering.chu_moi_place import TextScene, facts_of
 from vian_studio.rendering.edge_black import (
     EdgeReading,
-    edge_use_warnings,
+    SceneEdges,
     read_head,
     read_tail,
+    render_edge_warnings,
 )
 from vian_studio.rendering.end_card import EndCardContent, content_from_info
 from vian_studio.rendering.filtergraph import (
@@ -98,8 +107,10 @@ from vian_studio.rendering.filtergraph import (
 )
 from vian_studio.rendering.music import MusicLibrary
 from vian_studio.rendering.region_avoid import FrameRegions, scene_region_assets
+from vian_studio.rendering.segmentation import SegRuntime
 from vian_studio.rendering.source_text import SourceBox, keyframe_size, scene_source_boxes
 from vian_studio.rendering.subtitles import find_font
+from vian_studio.rendering.text_scrim import overlay_keyframes
 from vian_studio.rendering.text_snapshot import render_text_snapshot
 from vian_studio.rendering.threejs.graph import SceneCues, color_issue, heavy_text, scene_cues
 from vian_studio.rendering.threejs.layers import has_3d, render_layers
@@ -236,6 +247,10 @@ class _Resolved:
     assets: RenderAssets
     warnings: list[str] = field(default_factory=list)
     voiceover: VoiceoverUse | None = None
+    # per scene: where it is used (clip N, clip N panel) with the window each reads, and what it
+    # knows of its file's edges; the dark-edge warnings are made once the joins are final
+    scene_uses: dict[str, list[tuple[str, int, int]]] = field(default_factory=dict)
+    scene_edges: dict[str, SceneEdges] = field(default_factory=dict)
 
 
 def render_dir(settings: Settings, render_id: uuid.UUID) -> Path:
@@ -352,6 +367,7 @@ class RenderService:
             voiceover_allowed=bool(stored.get("voiceover_allowed", True)),
             music_asset_ids=music_ids,
             video_format=format_of(stored, data.get("pillar")),
+            manual_effects=True,  # a stored timeline may hold the hand-only animations
         )
         try:
             return validate_output(
@@ -510,6 +526,13 @@ class RenderService:
                     logger.info("3D %s clip %d: %d ms%s", effect, clip, spent, software * " (sw)")
                 for effect, clip in layers.cached:
                     logger.info("3D %s clip %d: read back from the cache", effect, clip)
+            seg_runtime: SegRuntime | None = None
+            if any(
+                c.seg_look is not None or c.menu_card is not None
+                for c in draft.timeline.tracks.video
+            ):
+                seg_runtime = SegRuntime(self.settings, work / "seg")  # styles 4 and 5, the menu
+                assets = replace(assets, seg=seg_runtime)
             plan = self.builder.build(
                 draft,
                 assets,
@@ -517,7 +540,19 @@ class RenderService:
                 ffmpeg=self.tools.ffmpeg,
                 output=temp,
             )
+            # the dark edges of the sources, read with the overlaps the graph really has (a 3D
+            # transition has its own window, longer or shorter than the planned dissolve)
+            edge = render_edge_warnings(resolved.scene_uses, resolved.scene_edges, plan.overlaps)
+            for message in edge:
+                logger.warning(message)
+            resolved.warnings[:0] = edge
+            run_started = time.perf_counter()
             self._run(plan, work)
+            if seg_runtime is not None:
+                # what the cut-out looks cost: told with this render, kept for the planner
+                resolved.warnings += seg_runtime.report(
+                    time.perf_counter() - run_started, plan.expected_duration_ms
+                )
             info = self.probe.probe(temp)  # a bad render never replaces the previous good file
             os.replace(temp, final)
         except FilterGraphError as exc:
@@ -577,7 +612,8 @@ class RenderService:
         # per source file: how it opens / ends (probed only for a scene at that edge)
         head_reads: dict[Path, EdgeReading] = {}
         tail_reads: dict[Path, EdgeReading] = {}
-        edge_warnings: list[str] = []  # held black and dark runs at a clip's edge
+        scene_uses: dict[str, list[tuple[str, int, int]]] = {}  # per scene: its uses (below)
+        scene_edges: dict[str, SceneEdges] = {}  # per scene: what it knows of its file's edges
         # per scene: where it is used (clips and the panels of collages) and the window each reads
         windows: dict[str, list[tuple[str, int, int]]] = {}
         for number, used in enumerate(timeline.tracks.video):
@@ -642,23 +678,10 @@ class RenderService:
             ]
             soft_head = head_reads[path].soft_ms if at_start else 0
             soft_tail = tail_reads[path].soft_ms if at_end else 0
-            for where, use_in, use_out in uses:
-                for message in edge_use_warnings(
-                    scene_id,
-                    where,
-                    use_in,
-                    use_out,
-                    file_end=file_end,
-                    lead=lead,
-                    tail=tail,
-                    soft_head=soft_head,
-                    soft_tail=soft_tail,
-                    readable_from=readable_from,
-                    readable_until=readable_until,
-                ):
-                    if message not in edge_warnings:
-                        logger.warning(message)
-                        edge_warnings.append(message)
+            scene_uses[scene_id] = uses
+            scene_edges[scene_id] = SceneEdges(
+                file_end, lead, tail, soft_head, soft_tail, readable_from, readable_until
+            )
             mean_luma, clipped_share = (
                 self._scene_luma(row.scene) if scene_id in bloom_scenes else (None, None)
             )
@@ -666,6 +689,7 @@ class RenderService:
                 path, info.has_audio, readable_until, readable_from, mean_luma, clipped_share
             )
 
+        # (the dark-edge warnings are made in `_produce`, once the overlaps are final)
         music: MusicInput | None = None
         music_id = music_asset_id(timeline.tracks.audio, self.settings)
         if music_id is not None:
@@ -731,14 +755,18 @@ class RenderService:
                 source_text=source_text,
                 dish_focus=dish_focus,
                 region_avoid=region_avoid,
+                text_frames=self._text_frames(timeline, rows),
+                text_scenes=self._text_scenes(timeline, rows),
                 steam_focus=steam_focus,
                 lid_time_scenes=lid_time_scenes,
                 scene_cues=cues,
                 color_off=color_off,
                 ocr_scenes=frozenset(ocr_scenes),
                 steam_motion=self._steam_motion(timeline, rows, clips),
+                dish_scene_check=self._dish_scene_check(timeline, rows),
             ),
-            warnings=edge_warnings,
+            scene_uses=scene_uses,
+            scene_edges=scene_edges,
         )
         card = self._end_card(timeline, rows, resolved.warnings)
         resolved.assets = replace(resolved.assets, end_card=card)
@@ -751,6 +779,30 @@ class RenderService:
                 voiceover=VoiceoverAsset(audio_file(self.settings, asset_row), use.duration_ms),
             )
         return resolved
+
+    def _dish_scene_check(
+        self, timeline: SchemaTimeline, rows: Mapping[str, Any]
+    ) -> Callable[[str, str], bool] | None:
+        """For the menu (K3): does THIS scene, on its own, show this dish? The same checker the
+        claims get (the clip text, the user's labels, what staff reported), asked about one scene
+        at a time, because a claim that cites several scenes is verified by any one of them.
+        None when no clip carries a menu card."""
+        if not any(getattr(clip, "menu_card", None) is not None for clip in timeline.tracks.video):
+            return None
+        ids = timeline.scene_ids
+        with self.factory() as session:
+            removed = removed_by_scene(session, ids)
+            owner = owner_dishes_by_ref(session, ids)
+        texts = {
+            scene_id: scene_clip_text(row.scene.transcript, row.scene.ocr)
+            for scene_id, row in rows.items()
+        }
+        checker = ClaimChecker(self.validator.resolver, texts, removed, owner)
+
+        def verified(scene_id: str, dish_name: str) -> bool:
+            return checker.check_dish(dish_name, [scene_id]).status is EvidenceStatus.VERIFIED
+
+        return verified
 
     def _keyframe_size(self, relative: str) -> tuple[int, int] | None:
         return keyframe_size(relative, self.settings)
@@ -786,6 +838,57 @@ class RenderService:
             except (MediaCommandError, MediaToolTimeoutError, OSError, ValueError) as exc:
                 logger.warning("steam: camera motion of clip %d not measured: %s", index, exc)
         return motions
+
+    def _text_frames(
+        self, timeline: SchemaTimeline, rows: Mapping[str, Any]
+    ) -> dict[int, tuple[Path, ...]]:
+        """B1: for each text in a chu-moi look, the keyframes nearest the moment it shows (the
+        render measures their luma under the text: a bright picture gets a scrim or dark ink).
+        Only with `render_text_looks`; a file outside the data root is not read."""
+        if not self.settings.render_text_looks:
+            return {}
+
+        def resolve(relative: str) -> Path | None:
+            try:
+                return resolve_under_data_root(relative, settings=self.settings)
+            except (UnsafePathError, ValueError, OSError):
+                return None
+
+        scenes = {scene_id: row.scene for scene_id, row in rows.items()}
+        return overlay_keyframes(
+            timeline.tracks.text, timeline.tracks.video, scenes, resolve, frozenset(CHU_MOI_LOOKS)
+        )
+
+    def _text_scenes(
+        self, timeline: SchemaTimeline, rows: Mapping[str, Any]
+    ) -> dict[int, TextScene]:
+        """B1b round 6: for each text in a chu-moi look, the state of the scene under it (the
+        detector's work, the cut profile, the text burned in; the keyframe sizes are read from the
+        data folder) and the window of the scene the overlay shows in. The builder checks every
+        such overlay against it, a saved one or one set through the API included."""
+        if not self.settings.render_text_looks:
+            return {}
+        found: dict[int, TextScene] = {}
+        clips = timeline.tracks.video
+        for index, overlay in enumerate(timeline.tracks.text):
+            if overlay.look not in CHU_MOI_LOOKS:
+                continue
+            middle = (overlay.start_ms + overlay.end_ms) // 2
+            clip = next(
+                (c for c in clips if c.timeline_in_ms <= middle < c.timeline_in_ms + c.duration_ms),
+                None,
+            )
+            row = None if clip is None else rows.get(clip.scene_id)
+            if clip is None or row is None:
+                continue
+            scene = row.scene
+            facts = facts_of(scene, self.settings)
+            clip_end = clip.timeline_in_ms + clip.duration_ms
+            first = max(overlay.start_ms, clip.timeline_in_ms) - clip.timeline_in_ms
+            last = min(overlay.end_ms, clip_end) - clip.timeline_in_ms
+            base = clip.source_in_ms - scene.start_ms
+            found[index] = TextScene(facts, (base + first, base + last))
+        return found
 
     def _scene_luma(self, scene: Scene) -> tuple[float | None, float | None]:
         """(mean luma 0-255, share of clipped-white pixels) of the scene's keyframes. Without a

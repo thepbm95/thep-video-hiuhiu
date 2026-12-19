@@ -1,0 +1,1141 @@
+[
+  {
+    "id": "m1",
+    "ten": "Kiểu 1 — Tiêu đề trộn 2 font",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Vẽ tiêu đề ngắn gọn trộn hai font chữ (font chính đậm cho phần dẫn và font nhấn cho từ khóa cuối) trên vùng trống an toàn.",
+    "muc_dich": "Tạo tiêu đề mở ý hoặc giới thiệu trọng tâm cảnh mà không che vật chính.",
+    "nguyen_tac_chu": [
+      "Ngắn gọn tối đa 6 từ, tối đa 30 ký tự.",
+      "Viết chuỗi phẳng bình thường (không chèn ký tự đánh dấu hay xuống dòng); bộ vẽ tự lấy từ cuối cùng làm từ khóa nhấn (font thứ hai) và in hoa phần dẫn phía trước — cấu trúc: \"<từ chính> <từ chính> <từ nhấn>\".",
+      "Chỉ nêu tên sản phẩm khi có trong danh mục đã duyệt và cảnh có bằng chứng rõ; thiếu thì dùng chữ chung.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh đã quét regions và có vùng trống trong vùng an toàn x∈[60,1020], y∈[200,1500] đủ đặt chữ ở cỡ tối thiểu.",
+      "Tránh hộp vật chính, vùng đầu người và chữ in sẵn trên toàn bộ chuỗi khung của cửa sổ chữ.",
+      "Máy quay không lia quá ngưỡng still_text_max_drift_px trong cửa sổ hiện chữ."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m1_min_size_px",
+        "nguong_mac_dinh": 100,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "still_text_max_drift_px",
+        "nguong_mac_dinh": 250.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "min_text_contrast",
+        "nguong_mac_dinh": 120.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "luma_soft / luma_strong",
+        "nguong_mac_dinh": "130.0 / 175.0",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "avoid_min_score / big_box_share",
+        "nguong_mac_dinh": "0.15 / 0.70",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 6,
+          "max_chars": 30
+        }
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [
+      "m6"
+    ],
+    "ma_chan": [
+      "chu_moi_text_empty",
+      "chu_moi_text_words",
+      "chu_moi_text_chars",
+      "chu_moi_regions_unknown",
+      "chu_moi_no_room",
+      "m1_min_size",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_contrast_low",
+      "chu_moi_source_text_unknown",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung cả cửa sổ hiện chữ (đầu, giữa, cuối), không chỉ khung giữa.",
+      "Kiểm tra vật chính hoặc vùng đầu không trôi vào chữ khi máy lia.",
+      "Kiểm tra dấu tiếng Việt của font nhấn rõ nét, nền sáng có scrim hoặc chữ tối đủ tương phản."
+    ],
+    "ban_rut_gon": "Tiêu đề trộn 2 font (≤6 từ, ≤30 ký tự), cần vùng trống chữ đứng yên & tương phản đủ.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "rendering/text_looks_chu_moi.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "m2",
+    "ten": "Kiểu 2 — Xếp chữ dọc từng từ có gạch tay",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Hiện lần lượt từng từ xếp dọc ở một góc trống, kết thúc bằng dòng nhấn nét mềm kèm nét gạch tay.",
+    "muc_dich": "Nhấn nhịp đếm từng từ dứt khoát ở góc khung mà không lấn vào trung tâm cảnh.",
+    "nguyen_tac_chu": [
+      "Rất cô đọng, tối đa 5 từ và tối đa 26 ký tự.",
+      "Viết chuỗi phẳng cách nhau bằng dấu cách (không tự xuống dòng); bộ vẽ tự xếp các từ đầu mỗi từ một dòng và gộp 1 từ cuối (nếu tổng ≤ 3 từ) hoặc 2 từ cuối (nếu tổng 4–5 từ) thành dòng nhấn nét mềm kèm gạch tay — cấu trúc: \"<từ chính> <từ chính> <từ nhấn>\" hoặc \"<từ chính> <từ chính> <từ nhấn> <từ nhấn>\".",
+      "Chỉ nêu tên sản phẩm khi có trong danh mục đã duyệt và cảnh có bằng chứng rõ.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh đã quét regions, có một góc trống (trái hoặc phải) đủ chỗ ở cỡ tối thiểu m2_min_size_px.",
+      "Góc đặt chữ không đè vật chính, vùng đầu người hay chữ in sẵn suốt cửa sổ chữ.",
+      "Máy quay không lia quá still_text_max_drift_px trong cửa sổ hiện chữ."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m2_min_size_px",
+        "nguong_mac_dinh": 72,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "still_text_max_drift_px",
+        "nguong_mac_dinh": 250.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "min_text_contrast",
+        "nguong_mac_dinh": 120.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 5,
+          "max_chars": 26
+        }
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [],
+    "ma_chan": [
+      "chu_moi_text_empty",
+      "chu_moi_text_words",
+      "chu_moi_text_chars",
+      "chu_moi_regions_unknown",
+      "chu_moi_no_room",
+      "m2_min_size",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_contrast_low",
+      "chu_moi_source_text_unknown",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung toàn cửa sổ hiện chữ.",
+      "Kiểm tra nét gạch tay và dòng cuối không chạm mép vật chính hoặc chữ in sẵn.",
+      "Kiểm tra cỡ chữ đủ lớn để đọc rõ trên màn hình điện thoại."
+    ],
+    "ban_rut_gon": "Xếp chữ dọc từng từ có gạch tay (≤5 từ, ≤26 ký tự), cần một góc trên trống.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "rendering/text_looks_chu_moi.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "video_in_text",
+    "ten": "Kiểu 3 — Video lồng trong chữ",
+    "noi_bat": true,
+    "san_sang": true,
+    "mo_ta": "Cảnh quay chạy xuyên qua nét chữ lớn rồi khung chữ phóng to dần cho đến khi mở ra toàn khung hình.",
+    "muc_dich": "Tạo cú mở màn ấn tượng bằng cách lồng chuyển động thật của cảnh vào bên trong mặt chữ.",
+    "nguyen_tac_chu": [
+      "Cực ngắn: tối đa 2 từ, tối đa 10 ký tự kể cả khoảng trắng, bề rộng chữ ≤ 86 % khung.",
+      "Ưu tiên từ nét dày, ít ký tự để hình ảnh bên trong chữ nhìn rõ.",
+      "Gắn với chủ thể đang thấy; chỉ nêu tên riêng khi có bằng chứng cảnh.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh một khung (single), có cut_profile xác nhận một cú máy liền ≥ 5000 ms không bị cắt giữa chừng.",
+      "Độ sáng đầu và cuối cảnh đạt ngưỡng sáng (luma_in, luma_out ≥ 70.0 và trung bình ≥ 90.0).",
+      "Trong cú máy có chuyển động (action hoặc camera) tối thiểu 1000 ms."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "MIN_SHOT_MS",
+        "nguong_mac_dinh": 5000,
+        "nguon": "rendering/text_video_fill.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "MIN_EDGE_LUMA / MIN_MEAN_LUMA",
+        "nguong_mac_dinh": "70.0 / 90.0",
+        "nguon": "rendering/text_video_fill.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "MIN_MOVING_MS",
+        "nguong_mac_dinh": 1000,
+        "nguon": "rendering/text_video_fill.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "MIN_RENDER_MS",
+        "nguong_mac_dinh": 3000,
+        "nguon": "rendering/text_video_fill.py"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "video_in_text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 2,
+          "max_chars": 10,
+          "min_letters": 1
+        }
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "sticker"
+    ],
+    "ma_chan": [
+      "no_text",
+      "text_too_long",
+      "clip_too_short",
+      "layout",
+      "no_cut_profile",
+      "shot_too_short",
+      "inner_cut",
+      "no_luma",
+      "too_dark",
+      "no_motion",
+      "video_in_text_skipped",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem khung giữ chữ (0–1,65 s), pha phóng mở (1,65–2,55 s) và điểm mở toàn khung.",
+      "Kiểm tra không có khe đen ở góc khi kết thúc pha mở.",
+      "Kiểm tra dấu nặng (Ị, Ạ) tách tròn rõ không bị thành dấu ! và bên trong nét chữ có chuyển động sáng rõ."
+    ],
+    "ban_rut_gon": "Video lồng trong chữ (≤2 từ, ≤10 ký tự, rộng ≤86% khung), cần 1 cú máy liền ≥5s, sáng và có chuyển động.",
+    "nguon": [
+      "rendering/text_video_fill.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "sticker",
+    "ten": "Kiểu 4 — Dừng hình tách nhãn dán giấy",
+    "noi_bat": true,
+    "san_sang": true,
+    "mo_ta": "Đóng băng một khung hình, tách nền vật chính thành nhãn dán có viền giấy cùng mũi tên vẽ tay và nhãn ngắn.",
+    "muc_dich": "Gọi tên hoặc nhấn một chi tiết nổi bật bằng cách biến vật chính thành sticker tách nền sinh động.",
+    "nguyen_tac_chu": [
+      "Nhãn chính (text, tối đa 24 ký tự, 4 từ) gọi tên hoặc đặc điểm chính của vật được cắt; dòng phụ (sub, tùy chọn, tối đa 24 ký tự, 4 từ) bổ sung 1 chi tiết hoặc trạng thái ngắn, không lặp lại ý nhãn chính.",
+      "Ở dự án general, chữ nhãn phải thuộc từ/danh mục đã duyệt trong Kiến thức dự án.",
+      "Chỉ nêu tên sản phẩm khi cảnh có bằng chứng rõ.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh đã quét regions có hộp vật chính chiếm ≥ 3% khung; sau tách nền vật chiếm 4%–80% khung.",
+      "Clip đủ dài (≥ 3400 ms) để có đoạn chạy thật trước và sau pha dừng hình giữ nhãn (1800–3100 ms).",
+      "Đã bật extra seg (VIAN_SEG_ENABLED=true) và tốc độ máy dưới trần work_max_seconds_per_second."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "sticker_min_clip_ms",
+        "nguong_mac_dinh": 3400,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "sticker_min_hold_ms / sticker_max_hold_ms",
+        "nguong_mac_dinh": "1800 / 3100",
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "sticker_min_object_share / sticker_max_object_share",
+        "nguong_mac_dinh": "0.04 / 0.80",
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "label_min_size",
+        "nguong_mac_dinh": 54,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "work_max_seconds_per_second",
+        "nguong_mac_dinh": 60.0,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "seg_look.text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_chars": 24,
+          "max_words": 4
+        }
+      },
+      {
+        "ten": "seg_look.sub",
+        "kieu": "str | null",
+        "gioi_han": {
+          "max_chars": 24,
+          "max_words": 4
+        }
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "video_in_text",
+      "m12"
+    ],
+    "ma_chan": [
+      "seg_disabled",
+      "seg_extra_missing",
+      "effect_seg_off",
+      "seg_too_slow",
+      "k4_no_words",
+      "k4_no_project_words",
+      "k4_word_not_approved",
+      "text_too_long",
+      "clip_too_short",
+      "freeze_too_early",
+      "hold_too_short",
+      "hold_too_long",
+      "no_live_after",
+      "no_regions",
+      "no_main_box",
+      "object_too_small",
+      "object_too_big",
+      "dish_name_no_scene_evidence",
+      "seg_skipped"
+    ],
+    "tu_kiem": [
+      "Xem khung trước khi dừng, giữa pha dừng hình và sau khi chạy tiếp.",
+      "Kiểm tra viền giấy cắt gọn quanh vật chính, không dính nền thừa.",
+      "Kiểm tra mũi tên không đè lên chữ hoặc mặt vật chính, nhãn đọc rõ trên điện thoại."
+    ],
+    "ban_rut_gon": "Dừng hình tách nhãn dán giấy (nhãn ≤24 ký tự, phụ ≤24), cần extra seg, vật rõ 4–80% khung.",
+    "nguon": [
+      "rendering/seg_sticker.py",
+      "rendering/seg_looks.py",
+      "rendering/thresholds.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "behind",
+    "ten": "Kiểu 5 — Chữ lớn nằm sau vật chính",
+    "noi_bat": true,
+    "san_sang": true,
+    "mo_ta": "Tách tiền cảnh của cảnh quay để đặt chữ tiêu đề cỡ lớn phía sau vật chính, vật đi qua che một phần chữ rồi lộ lại.",
+    "muc_dich": "Tạo chiều sâu trước–sau khi chữ nằm sau chủ thể đang chuyển động hoặc thao tác.",
+    "nguyen_tac_chu": [
+      "Chữ ngắn và to để chịu được phần che: dòng chính (text, tối đa 14 ký tự / 2 từ) là 1–2 từ khóa thật lớn tạo điểm nhấn; dòng phụ (sub, tùy chọn, tối đa 18 ký tự / 3 từ) bổ nghĩa ngắn, có thể bỏ trống để hình thoáng.",
+      "Gắn với điều đang thấy; chỉ nêu tên sản phẩm khi có bằng chứng cảnh.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có regions với hộp vật chính rõ, cửa sổ hiển thị tối thiểu 2400 ms.",
+      "Có tiền cảnh tách được đi qua chữ nhưng vẫn để lộ ≥ 50% chữ ở mọi khung và còn ≥ 1 từ trọn vẹn.",
+      "Đã bật extra seg và thời gian dựng ước tính dưới trần work_max_seconds_per_second."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "behind_min_font",
+        "nguong_mac_dinh": 72,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "behind_min_window_ms",
+        "nguong_mac_dinh": 2400,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "behind_min_visible",
+        "nguong_mac_dinh": 0.5,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "behind_mean_cover_max",
+        "nguong_mac_dinh": 0.3,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "behind_letter_cover_max",
+        "nguong_mac_dinh": 0.5,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "behind_ramp_cover_max",
+        "nguong_mac_dinh": 0.1,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      },
+      {
+        "ten": "work_max_seconds_per_second",
+        "nguong_mac_dinh": 60.0,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "seg_look.text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_chars": 14,
+          "max_words": 2
+        }
+      },
+      {
+        "ten": "seg_look.sub",
+        "kieu": "str | null",
+        "gioi_han": {
+          "max_chars": 18,
+          "max_words": 3
+        }
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "k13",
+      "k10"
+    ],
+    "ma_chan": [
+      "seg_disabled",
+      "seg_extra_missing",
+      "effect_seg_off",
+      "seg_too_slow",
+      "k5_no_words",
+      "text_too_long",
+      "window_past_clip",
+      "window_too_short",
+      "no_regions",
+      "no_main_box",
+      "k5_occluded",
+      "dish_name_no_scene_evidence",
+      "seg_skipped"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung từ lúc chữ bắt đầu hiện dần, lúc vật che nhiều nhất đến lúc tắt.",
+      "Kiểm tra pha hiện/tắt không bị vật cắt ngang gây bóng ma.",
+      "Kiểm tra không chữ cái hay dấu tiếng Việt nào bị che > 50%, nền sáng có scrim đủ rõ."
+    ],
+    "ban_rut_gon": "Chữ lớn sau vật chính (chính ≤14 ký tự, phụ ≤18), cần extra seg, chữ luôn thấy ≥50%.",
+    "nguon": [
+      "rendering/seg_behind.py",
+      "rendering/seg_looks.py",
+      "rendering/visibility.py",
+      "rendering/thresholds.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "m6",
+    "ten": "Kiểu 6 — Tiêu đề chuyển màu kèm tia lấp lánh",
+    "noi_bat": true,
+    "san_sang": true,
+    "mo_ta": "Tiêu đề dáng cao chuyển màu có vệt sáng quét chéo và các tia lấp lánh, các từ cuối chuyển sang nét mềm.",
+    "muc_dich": "Tạo điểm nhấn sang trọng, thu hút ánh nhìn ở cảnh trọng tâm hoặc cao trào hình ảnh.",
+    "nguyen_tac_chu": [
+      "Ngắn gọn tối đa 5 từ và tối đa 24 ký tự.",
+      "Viết chuỗi phẳng bình thường (không chèn ký tự đánh dấu hay xuống dòng); bộ vẽ tự chuyển 1 từ cuối (nếu tổng 2–3 từ) hoặc 2 từ cuối (nếu tổng 4–5 từ) sang dòng nét mềm phía dưới (Dancing Script ở food, Be Vietnam Pro SemiBold ở general), các từ đầu in hoa làm tiêu đề chính — cấu trúc: \"<từ chính> <từ chính> <từ nhấn>\" hoặc \"<từ chính> <từ chính> <từ nhấn> <từ nhấn>\".",
+      "Chỉ nêu tên sản phẩm khi có trong danh mục đã duyệt và cảnh có bằng chứng rõ.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có dải trống lớn đủ cỡ chữ tối thiểu m6_min_size_px (150 px) trong SAFE_ZONE.",
+      "Còn khoảng trống phía trên để đỉnh tia lấp lánh cách mép trên khung ít nhất M6_STAR_TOP_PX (180 px, tức y ≥ 180) và không đè dấu chữ.",
+      "Máy quay không lia quá still_text_max_drift_px trong cửa sổ chữ."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m6_min_size_px",
+        "nguong_mac_dinh": 150,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "M6_STAR_TOP_PX",
+        "nguong_mac_dinh": 180,
+        "nguon": "rendering/chu_moi_opts.py"
+      },
+      {
+        "ten": "still_text_max_drift_px",
+        "nguong_mac_dinh": 250.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 5,
+          "max_chars": 24
+        }
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "m8",
+      "m1"
+    ],
+    "ma_chan": [
+      "m6_no_words",
+      "chu_moi_text_empty",
+      "chu_moi_text_words",
+      "chu_moi_text_chars",
+      "chu_moi_regions_unknown",
+      "chu_moi_no_room",
+      "m6_min_size",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_contrast_low",
+      "chu_moi_source_text_unknown",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung toàn cửa sổ chữ, đặc biệt đoạn vệt sáng quét qua (khoảng 1,2–2,0 s).",
+      "Kiểm tra tia lấp lánh không đè lên dấu tiếng Việt và chữ không rơi vào vật chính."
+    ],
+    "ban_rut_gon": "Tiêu đề chuyển màu có tia lấp lánh (≤5 từ, ≤24 ký tự), cần dải trống lớn & khoảng trên cho tia.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "rendering/text_looks_chu_moi_b.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "m7",
+    "ten": "Kiểu 7 — Chữ uốn vòng cung ôm vật tròn",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Chữ được uốn cong theo cung tròn ôm sát phía trên một vật thể tròn đã phát hiện trong cảnh.",
+    "muc_dich": "Gắn kết chữ trực tiếp với đường cong của chủ thể tròn, tạo bố cục mềm mại.",
+    "nguyen_tac_chu": [
+      "Độ dài vừa vòng cung: 8–16 chữ cái (không tính khoảng trắng), tối đa 4 từ và tối đa 19 ký tự.",
+      "Nội dung gắn với vật tròn đang thấy; chỉ nêu tên riêng khi có bằng chứng cảnh.",
+      "Hạn chế kết thúc câu bằng âm tiết in hoa có dấu nặng (như Ị, Ạ) ở đoạn cung nghiêng mạnh để dấu không bị giống dấu !.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có hộp thuộc vai round (từ bộ từ dò dự án) với tỉ lệ khung hình gần tròn (0.6 ≤ w/h ≤ 1.6).",
+      "Có khoảng trống phía trên vật tròn trong SAFE_ZONE, không đè vùng đầu hay chữ in sẵn.",
+      "Máy quay rất yên trong cửa sổ chữ (trôi ≤ 30.0 px, đoạn lia ≤ 300 ms)."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m7_round_aspect_min / m7_round_aspect_max",
+        "nguong_mac_dinh": "0.6 / 1.6",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "m7_size_min_px / m7_size_max_px",
+        "nguong_mac_dinh": "56 / 124",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "m7_max_camera_drift_px / m7_max_pan_ms",
+        "nguong_mac_dinh": "30.0 / 300",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "ARC_MIN_CHARS / ARC_MAX_CHARS / ARC_MAX_DEG",
+        "nguong_mac_dinh": "8 / 16 / 105.0",
+        "nguon": "rendering/chu_moi_opts.py"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 4,
+          "max_chars": 19,
+          "min_letters": 8,
+          "max_letters": 16
+        }
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [
+      "k10"
+    ],
+    "ma_chan": [
+      "m7_no_round_object",
+      "m7_text_letters",
+      "m7_size_range",
+      "m7_arc_span",
+      "m7_arc_zone",
+      "m7_arc_hits_box",
+      "m7_camera_moves",
+      "m7_camera_unknown",
+      "chu_moi_regions_unknown",
+      "chu_moi_contrast_low",
+      "chu_moi_source_text_unknown",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem đầu, giữa, cuối cửa sổ chữ để chắc cung không bị lệch khỏi vật tròn.",
+      "Kiểm tra dấu nặng (Ị, Ạ) ở đoạn nghiêng không giống dấu ! và cung không bị cắt mép trên."
+    ],
+    "ban_rut_gon": "Chữ uốn cung ôm vật tròn (8–16 chữ cái, ≤4 từ), cần vật vai round & máy quay rất yên.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "rendering/text_looks_chu_moi.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "m8",
+    "ten": "Kiểu 8 — Các cụm từ ngắn rải bay quanh vật chính",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Nhiều cụm từ ngắn lần lượt bật lên ở các vị trí trống quanh vật chính, trôi nhẹ lên rồi mờ dần.",
+    "muc_dich": "Nhấn mạnh cảm giác sống động hoặc âm thanh/nhịp điệu của một hành động đang diễn ra.",
+    "nguyen_tac_chu": [
+      "Danh sách 2–8 cụm từ ngắn cách nhau dấu phẩy; mỗi cụm ≤ 3 từ và ≤ 14 ký tự (tổng ≤ 120 ký tự).",
+      "Không nêu tên sản phẩm (names_allowed = false).",
+      "Mọi cụm từ phải gắn với đúng hành động đang thấy trong dữ kiện cảnh.",
+      "Hướng nghĩ chọn sắc thái (chỉ là hướng tư duy, không phải từ mẫu): nghĩ theo âm thanh, cảm giác chạm, tốc độ, ánh sáng hoặc nhịp thao tác đang thấy trong cảnh; viết ngắn gọn, giàu nhịp điệu, tránh câu giải thích dài.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Dữ kiện cảnh bắt buộc có hành động rõ (actions, needs_action_fact = true).",
+      "Thời lượng cảnh đủ 3000–5000 ms và có ít nhất 2 chỗ trống quanh vật chính ở cỡ ≥ 56 px.",
+      "Máy quay trong cửa sổ từng từ không trôi quá still_text_max_drift_px."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m8_min_words / M8_MAX_WORDS",
+        "nguong_mac_dinh": "2 / 8",
+        "nguon": "rendering/thresholds.py & rendering/chu_moi_opts.py"
+      },
+      {
+        "ten": "m8_min_font_px / m8_min_scale",
+        "nguong_mac_dinh": "56 / 0.6",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "m8_min_life_ms / m8_max_life_ms",
+        "nguong_mac_dinh": "3000 / 5000",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "min_text_contrast / thin_font_luma_penalty",
+        "nguong_mac_dinh": "120.0 / 40.0",
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "phrases (comma-separated str)",
+        "gioi_han": {
+          "min_items": 2,
+          "max_items": 8,
+          "item_max_chars": 14,
+          "item_max_words": 3,
+          "max_total_chars": 120
+        }
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [
+      "m6",
+      "m9"
+    ],
+    "ma_chan": [
+      "effect_action_fact_missing",
+      "m8_no_words",
+      "m8_min_words",
+      "m8_phrase",
+      "m8_min_size",
+      "chu_moi_text_words",
+      "chu_moi_text_chars",
+      "chu_moi_scene_short",
+      "chu_moi_overlay_short",
+      "chu_moi_no_room",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_contrast_low"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung cả cửa sổ từng từ khi bay lên.",
+      "Kiểm tra không có từ nào rơi lên vùng đầu người hay vật chính khi máy lia.",
+      "Kiểm tra từ nét mảnh trên nền sáng/trung có scrim riêng đủ đọc trên điện thoại."
+    ],
+    "ban_rut_gon": "2–8 cụm từ ngắn rải bay quanh vật (≤14 ký tự/cụm, không nêu tên), bắt buộc có hành động (action) rõ trong cảnh.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/chu_moi_place_b.py",
+      "rendering/thresholds.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "m9",
+    "ten": "Kiểu 9 — Bay vào nhòe theo hướng chuyển động rồi dừng rõ",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Các cụm từ bay ngang vào khung với hiệu ứng nhòe chuyển động theo vận tốc rồi nảy nhẹ và đứng nét.",
+    "muc_dich": "Tạo nhịp chuyển cảnh hoặc nhấn câu chốt dứt khoát, giàu năng lượng.",
+    "nguyen_tac_chu": [
+      "Ngắn gọn tối đa 3 từ và tối đa 18 ký tự để bay vào gọn mắt.",
+      "Chỉ nêu tên sản phẩm khi có trong danh mục đã duyệt và cảnh có bằng chứng rõ.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có dải ngang trống trong SAFE_ZONE tránh vật chính, vùng đầu và chữ in sẵn suốt cửa sổ chữ.",
+      "Đủ thời lượng giữ chữ rõ (HOLD_MIN_MS = 1200) và máy quay không lia quá still_text_max_drift_px."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "HOLD_MIN_MS",
+        "nguong_mac_dinh": 1200,
+        "nguon": "rendering/chu_moi_opts.py"
+      },
+      {
+        "ten": "still_text_max_drift_px",
+        "nguong_mac_dinh": 250.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "min_text_contrast",
+        "nguong_mac_dinh": 120.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 3,
+          "max_chars": 18
+        }
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [
+      "m8"
+    ],
+    "ma_chan": [
+      "chu_moi_text_empty",
+      "chu_moi_text_words",
+      "chu_moi_text_chars",
+      "chu_moi_scene_short",
+      "chu_moi_overlay_short",
+      "chu_moi_regions_unknown",
+      "chu_moi_no_room",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_contrast_low",
+      "chu_moi_source_text_unknown",
+      "dish_name_no_scene_evidence"
+    ],
+    "tu_kiem": [
+      "Xem pha bay vào, điểm dừng nét và pha mờ thoát.",
+      "Kiểm tra khi dừng chữ sắc nét hoàn toàn, không bị cắt mép và không trượt vào vật chính."
+    ],
+    "ban_rut_gon": "Bay vào nhòe ngang rồi dừng rõ (≤3 từ, ≤18 ký tự), cần dải ngang trống & máy ít lia.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "k10",
+    "ten": "Kiểu 10 — Chữ xoay vòng quanh vật 3D",
+    "noi_bat": false,
+    "san_sang": false,
+    "mo_ta": "Chữ chạy theo quỹ đạo 3D nghiêng ôm quanh vật thể đứng, nửa vòng trước sắc nét và nửa vòng sau tối và mờ dịu hơn rõ rệt (chưa kích hoạt trong studio — không chọn khi lập kịch bản).",
+    "muc_dich": "Tạo hiệu ứng không gian 3D sang trọng quay quanh một chủ thể đứng ở trung tâm.",
+    "nguyen_tac_chu": [
+      "Chữ ngắn gọn đủ đọc khi quay qua mặt trước (nối vòng liên tục gồm 1–2 cụm ngắn cách nhau bằng dấu chấm giữa hoặc khoảng nghỉ ngắn).",
+      "Chỉ nêu tên sản phẩm khi có trong danh mục đã duyệt và cảnh có bằng chứng rõ.",
+      "Không dùng từ mẫu hay câu mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có vật chính dáng cao/trụ nằm gần giữa khung, chừa lề trái và phải đủ rộng để vòng chữ nằm gọn trong vùng an toàn x∈[60,1020], tâm vật ít xê dịch trong ≥ 2,5–3,0 s.",
+      "Tách được mask vật chính (cần extra seg) để phân lớp vòng trước và vòng sau."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "SAFE_ZONE x",
+        "nguong_mac_dinh": "60..1020",
+        "nguon": "rendering/chu_moi_opts.py (ngưỡng studio riêng: Thiếu ở nguồn)"
+      },
+      {
+        "ten": "work_max_seconds_per_second",
+        "nguong_mac_dinh": 60.0,
+        "nguon": "rendering/thresholds.py (SegThresholds, mặc định an toàn)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text (Thiếu ở nguồn — chưa kích hoạt trong studio)",
+        "kieu": "str",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "behind",
+      "k13",
+      "m7"
+    ],
+    "ma_chan": [
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ],
+    "tu_kiem": [
+      "Xem bản 1× và 4× ở nửa vòng trước, hai bên cánh và nửa vòng sau.",
+      "Kiểm tra vòng chữ không tràn mép x∈[60,1020], nửa vòng sau tối và mờ dịu hơn rõ rệt, không răng cưa cắt ngang thân chữ."
+    ],
+    "ban_rut_gon": "Chữ xoay vòng 3D quanh vật (chưa kích hoạt — không chọn khi lập kịch bản), cần vật dáng cao giữa khung, lề rộng, extra seg.",
+    "nguon": [
+      "planning/look_spec.py",
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ]
+  },
+  {
+    "id": "k11",
+    "ten": "Kiểu 11 — Nhãn bám theo vật chuyển động",
+    "noi_bat": false,
+    "san_sang": false,
+    "mo_ta": "Chấm neo và nhãn ngắn bám theo chuyển động (vị trí, góc, tỉ lệ) của một vật đang di chuyển (chưa kích hoạt trong studio — không chọn khi lập kịch bản).",
+    "muc_dich": "Hướng sự chú ý của người xem bám sát theo một thao tác hoặc chi tiết đang dịch chuyển.",
+    "nguyen_tac_chu": [
+      "Rất ngắn (1–2 từ) mô tả trạng thái hoặc chi tiết của vật đang bám.",
+      "Chỉ nêu tên sản phẩm khi có bằng chứng cảnh; không dùng từ mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có chuyển động nâng, xoay hoặc di chuyển vật liên tục không cắt giữa động tác.",
+      "Vật có chi tiết bề mặt và độ tương phản đủ rõ để bộ bám theo dõi ổn định qua các khung và có khoảng trống phía trên cho nhãn."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "SAFE_ZONE / tracker stability",
+        "nguong_mac_dinh": "Thiếu ở nguồn (chưa kích hoạt trong studio)",
+        "nguon": "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text (Thiếu ở nguồn — chưa kích hoạt trong studio)",
+        "kieu": "str",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": null,
+    "cap_cam": [],
+    "ma_chan": [
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ],
+    "tu_kiem": [
+      "Xem chuỗi khung suốt động tác di chuyển.",
+      "Kiểm tra chấm neo không trôi lệch khỏi vật, nhãn không nhảy ra ngoài khung hoặc đè vùng đầu."
+    ],
+    "ban_rut_gon": "Nhãn bám theo vật di chuyển (chưa kích hoạt — không chọn khi lập kịch bản), cần động tác liên tục & vật đủ tương phản để bám.",
+    "nguon": [
+      "planning/look_spec.py",
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ]
+  },
+  {
+    "id": "m12",
+    "ten": "Kiểu 12 — Ảnh phụ trong đám mây ý nghĩ",
+    "noi_bat": true,
+    "san_sang": true,
+    "mo_ta": "Hiển thị một đám mây ý nghĩ chứa ảnh tĩnh liên quan đã xác minh (sản phẩm, chi tiết hoặc góc cảnh khác), dẫn từ vật chính bằng ba chấm tròn.",
+    "muc_dich": "Gợi liên kết, so sánh hoặc nhắc lại một thành phần/sản phẩm liên quan bằng hình ảnh trực quan.",
+    "nguyen_tac_chu": [
+      "Kiểu m12 không vẽ chữ lên màn hình.",
+      "Tham số text vẫn bắt buộc điền (1–20 từ, ≤ 120 ký tự; trống sẽ bị chặn chu_moi_text_empty) dùng làm ghi chú ngắn nội bộ mô tả ảnh phụ.",
+      "Ảnh inset bắt buộc là ảnh đã xác minh từ danh mục hoặc Kiến thức dự án."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh có hộp vật chính để chấm dẫn hướng tới và có góc trên trống đủ đặt đám mây ở cỡ tối thiểu m12_min_scale_px.",
+      "Thời lượng tối thiểu m12_min_life_ms (2800 ms), máy quay đủ yên và ảnh inset đủ sáng (luma_p75 ≥ 80.0)."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "m12_min_scale_px",
+        "nguong_mac_dinh": 75,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "m12_min_life_ms",
+        "nguong_mac_dinh": 2800,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "m12_inset_min_luma",
+        "nguong_mac_dinh": 80.0,
+        "nguon": "rendering/thresholds.py (mặc định an toàn, quét kho đề xuất lại theo dự án)"
+      },
+      {
+        "ten": "M12_CLOUD_FADE_IN_MS",
+        "nguong_mac_dinh": 110,
+        "nguon": "rendering/chu_moi_opts.py"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text",
+        "kieu": "str",
+        "gioi_han": {
+          "max_words": 20,
+          "max_chars": 120
+        }
+      },
+      {
+        "ten": "inset",
+        "kieu": "image_ref",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "sticker"
+    ],
+    "ma_chan": [
+      "m12_no_inset",
+      "m12_inset_unusable",
+      "effect_image_unverified",
+      "m12_min_size",
+      "chu_moi_scene_short",
+      "chu_moi_overlay_short",
+      "chu_moi_regions_unknown",
+      "chu_moi_no_room",
+      "chu_moi_hits_box",
+      "chu_moi_camera_moves",
+      "chu_moi_motion_unknown",
+      "chu_moi_text_empty",
+      "chu_moi_text_words",
+      "chu_moi_text_chars"
+    ],
+    "tu_kiem": [
+      "Xem khung đầu (0,10–0,12 s lúc mây lên đủ độ đậm), giữa và cuối cửa sổ.",
+      "Kiểm tra ảnh trong mây sáng rõ nhận ra ngay, mây không đè vật chính hay vùng đầu."
+    ],
+    "ban_rut_gon": "Đám mây chứa ảnh khác đã xác minh (không vẽ chữ lên hình, vẫn điền ghi chú text), cần góc trống lớn & ảnh phụ (inset) đủ sáng.",
+    "nguon": [
+      "rendering/chu_moi_opts.py",
+      "rendering/thresholds.py",
+      "rendering/chu_moi_place.py",
+      "rendering/text_looks_chu_moi_b.py",
+      "planning/look_spec.py"
+    ]
+  },
+  {
+    "id": "k13",
+    "ten": "Kiểu 13 — Vật đi xuyên qua chữ",
+    "noi_bat": false,
+    "san_sang": false,
+    "mo_ta": "Vật tiền cảnh khối đặc đi ngang qua dải giữa khung ở tốc độ 1×, che một phần chữ lớn rồi thoát ra để chữ lộ trọn vẹn (chưa kích hoạt trong studio — không chọn khi lập kịch bản).",
+    "muc_dich": "Tạo điểm nhấn thị giác mạnh khi thao tác/vật thể cắt trực diện qua chữ lớn giữa khung.",
+    "nguyen_tac_chu": [
+      "Chữ to, ngắn gọn (1–2 từ), bề rộng chữ chiếm ≥ 55–65% khung để vật chỉ che một phần.",
+      "Dùng nét đậm, dấu nặng gọn; chỉ nêu tên khi có bằng chứng cảnh; không dùng chữ mẫu cố định."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Cảnh tốc độ gốc 1× có vật tiền cảnh khối đặc đi ngang trọn vẹn qua dải giữa, thấy rõ trước và sau khi cắt chữ.",
+      "Không chọn cảnh vật lớn quét che kín toàn bộ dải chữ; cần extra seg."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "behind_min_visible",
+        "nguong_mac_dinh": 0.5,
+        "nguon": "rendering/visibility.py & rendering/thresholds.py (SegThresholds)"
+      },
+      {
+        "ten": "behind_ramp_cover_max",
+        "nguong_mac_dinh": 0.1,
+        "nguon": "rendering/visibility.py & rendering/thresholds.py (SegThresholds)"
+      },
+      {
+        "ten": "behind_letter_cover_max",
+        "nguong_mac_dinh": 0.5,
+        "nguon": "rendering/visibility.py & rendering/thresholds.py (SegThresholds)"
+      },
+      {
+        "ten": "behind_mean_cover_max",
+        "nguong_mac_dinh": 0.3,
+        "nguon": "rendering/visibility.py & rendering/thresholds.py (SegThresholds)"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "text (Thiếu ở nguồn — chưa kích hoạt trong studio)",
+        "kieu": "str",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [
+      "behind",
+      "k10"
+    ],
+    "ma_chan": [
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ],
+    "tu_kiem": [
+      "Xem toàn chuỗi khung ở 1× và 4×, kiểm kỹ hai thời điểm bật và tắt tách nền.",
+      "Kiểm tra không có bóng ma mờ xuyên vật, không nhảy tầng dấu chữ ở biên tắt tách nền, chữ còn thấy ≥ 50% mọi khung."
+    ],
+    "ban_rut_gon": "Vật đi xuyên qua chữ lớn giữa khung (chưa kích hoạt — không chọn khi lập kịch bản), cần vật ngang tốc độ 1×, extra seg.",
+    "nguon": [
+      "rendering/visibility.py",
+      "rendering/thresholds.py",
+      "planning/look_spec.py",
+      "Thiếu ở nguồn (chưa kích hoạt trong studio)"
+    ]
+  },
+  {
+    "id": "khoi",
+    "ten": "Lớp phủ Khói (khoi-loop.mov)",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Phủ vòng lặp khói ProRes 4444 có kênh alpha lên vùng bốc hơi của vật nóng, tự chỉnh độ đậm theo độ sáng nền.",
+    "muc_dich": "Tăng cảm giác ấm nóng tự nhiên phía trên vật nóng mà không che khuất chủ thể.",
+    "nguyen_tac_chu": [
+      "Không có chữ (lớp phủ hình ảnh thuần túy)."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Ngành food (mặc định tắt ở general trừ khi bật steam_in_general).",
+      "Cảnh có vùng bốc hơi trong regions và máy quay đủ yên (STEAM_MAX_CAMERA_MOTION).",
+      "Nếu vật đang có nắp đậy (steam_ok=false), bắt buộc có mốc mở nắp/vung steam_open_ms và đủ thời lượng sau mở nắp/vung."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "GAIN_DARK / GAIN_BRIGHT",
+        "nguong_mac_dinh": "1.0 / 1.30",
+        "nguon": "rendering/overlay_library.py"
+      },
+      {
+        "ten": "LUMA_DARK / LUMA_BRIGHT",
+        "nguong_mac_dinh": "110.0 / 150.0",
+        "nguon": "rendering/overlay_library.py"
+      },
+      {
+        "ten": "ALPHA_EDGE / BRIGHT_PERCENTILE",
+        "nguong_mac_dinh": "8 / 75",
+        "nguon": "rendering/overlay_library.py"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "clip.steam",
+        "kieu": "bool",
+        "gioi_han": null
+      },
+      {
+        "ten": "clip.steam_open_ms",
+        "kieu": "int | null",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [],
+    "ma_chan": [
+      "steam_off_general",
+      "steam_loop_unreadable",
+      "steam_lid",
+      "steam_camera",
+      "steam_after_lid"
+    ],
+    "tu_kiem": [
+      "Xem ở 1× và 4× trên cả cảnh nền tối lẫn nền sáng.",
+      "Kiểm tra khói chỉ hiện sau khi mở nắp/vung, vị trí khớp miệng vật nóng và độ đậm hài hòa."
+    ],
+    "ban_rut_gon": "Lớp phủ khói trên vật nóng (không chữ, tắt mặc định general, tối đa 1/video), cần mốc mở nắp/vung nếu có nắp.",
+    "nguon": [
+      "rendering/overlay_library.py",
+      "planning/steam_lid.py",
+      "rendering/filtergraph.py",
+      "rendering/threejs/feasibility.py"
+    ]
+  },
+  {
+    "id": "logo_3d",
+    "ten": "Lớp phủ Logo 3D",
+    "noi_bat": false,
+    "san_sang": true,
+    "mo_ta": "Dựng và phủ logo chữ 3D kim loại có vệt sáng quét qua (studio hiện hỗ trợ logo3d qua Three.js; tệp logo.mov từ Blender hiện chưa nối vào studio).",
+    "muc_dich": "Đóng dấu nhận diện thương hiệu chuyên nghiệp ở vị trí sạch chữ.",
+    "nguyen_tac_chu": [
+      "Chỉ dùng đúng tên thương hiệu (từ hồ sơ dự án), không thêm khẩu hiệu dài hay tên sản phẩm."
+    ],
+    "chon_canh_theo_du_kien": [
+      "Clip một khung (single) có đủ cửa sổ thời gian (84 khung = 2,8 s ở 30 fps).",
+      "Có ít nhất một khoảng chiều cao trên khung hình không chạm vào hộp chữ đang hiện."
+    ],
+    "phep_do_an_toan": [
+      {
+        "ten": "logo_clear",
+        "nguong_mac_dinh": "không chạm text_rows trên màn hình",
+        "nguon": "rendering/filtergraph.py & rendering/threejs/feasibility.py"
+      }
+    ],
+    "tham_so": [
+      {
+        "ten": "clip.overlay_3d",
+        "kieu": "Literal['logo3d']",
+        "gioi_han": null
+      },
+      {
+        "ten": "render_logo.py --text (ngoài luồng, logo.mov chưa nối vào studio)",
+        "kieu": "str",
+        "gioi_han": null
+      }
+    ],
+    "tran_moi_video": 1,
+    "cap_cam": [],
+    "ma_chan": [
+      "logo_text",
+      "overlay_window",
+      "layout",
+      "end_card_skipped"
+    ],
+    "tu_kiem": [
+      "Xem khung đầu, lúc vệt sáng quét qua ở giữa và khung cuối.",
+      "Kiểm tra chữ 3D hiển thị đủ dấu tiếng Việt, không lỗi font và logo không đè lên phụ đề hay nhãn chữ."
+    ],
+    "ban_rut_gon": "Logo thương hiệu 3D kim loại (chỉ tên thương hiệu, tối đa 1/video), cần khoảng chiều cao không đè chữ.",
+    "nguon": [
+      "tools/blender/render_logo.py",
+      "rendering/filtergraph.py",
+      "rendering/threejs/effects.py",
+      "rendering/threejs/feasibility.py"
+    ]
+  }
+]

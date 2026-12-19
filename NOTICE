@@ -1,0 +1,16 @@
+NOTICE - AI Video Studio
+
+Gói mã nguồn này KHÔNG kèm trọng số mô hình nào.
+
+Thành phần bên thứ ba (chỉ dùng khi bật tách nền: VIAN_SEG_ENABLED=true, mặc định tắt):
+
+- BiRefNet, Zheng Peng và cộng sự. Giấy phép: MIT. https://github.com/ZhengPeng7/BiRefNet
+- rembg, Daniel Gatis. Giấy phép: MIT. https://github.com/danielgatis/rembg
+
+Trọng số BiRefNet (tệp ONNX) không nằm trong studio: rembg tải về lúc chạy lần đầu cần tách nền, kiểm SHA-256 ghim.
+Trọng số giữ giấy phép của tác giả. Dữ liệu huấn luyện của BiRefNet có phần phi thương mại; xem docs/models-birefnet.md.
+
+Thành phần dò vùng người và vật (config regions_model; không thuộc phần tách nền):
+
+- OWLv2 (google/owlv2-base-patch16-ensemble), Google. Giấy phép: Apache-2.0. https://huggingface.co/google/owlv2-base-patch16-ensemble ; mã: https://github.com/google-research/scenic/tree/main/scenic/projects/owl_vit
+- Tải về lúc chạy qua transformers, không kèm trong gói.

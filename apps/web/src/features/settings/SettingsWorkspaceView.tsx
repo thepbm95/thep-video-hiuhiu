@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { industryText } from "@/lib/industry";
 import {
   getSettings,
   getMusicList,
@@ -128,7 +129,7 @@ export default function SettingsWorkspaceView() {
           <Settings className="w-6 h-6 text-orange-400" />
           <span>Cài đặt</span>
         </h1>
-        <p className="text-sm text-slate-400 mt-1">Menu món, giọng đọc và nhạc dùng khi dựng video.</p>
+        <p className="text-sm text-slate-400 mt-1">{industryText("settingsSubtitle")}</p>
       </div>
 
       {actionMessage && (

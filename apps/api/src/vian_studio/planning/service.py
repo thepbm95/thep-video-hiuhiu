@@ -77,9 +77,9 @@ from vian_studio.domain.enums import (
 from vian_studio.domain.errors import IntelligenceDependencyError, UnsafePathError, VianError
 from vian_studio.domain.fingerprint import timeline_fingerprint
 from vian_studio.domain.menu_messages import MENU_MISSING_MESSAGE
+from vian_studio.industry import versioned
 from vian_studio.intelligence.corrections import (
     SceneCorrection,
-    corrected_tags,
     load_corrections,
 )
 from vian_studio.intelligence.cut_profile import prompt_pace
@@ -136,6 +136,27 @@ from vian_studio.planning.coverage_flow import (
 )
 from vian_studio.planning.cut_fix import is_cut_warning, load_scene_cut_facts, retimed_beats
 from vian_studio.planning.derive import fill_derived, timeline_answer_schema
+from vian_studio.planning.effect_feasible import (
+    feasible_looks,
+    round_labels_of,
+    scene_blocks,
+    seg_available,
+)
+from vian_studio.planning.effect_guard import (
+    SceneInfo,
+    handbook_registry,
+    review_stored,
+    scene_effect_facts,
+    scene_tags,
+)
+from vian_studio.planning.effect_guard import install as install_effect_guard
+from vian_studio.planning.effect_prompt import (
+    EffectPromptInput,
+    candidate_looks,
+    effect_prompt_input,
+    feasible_counts,
+)
+from vian_studio.planning.effect_ready import scene_measures
 from vian_studio.planning.effects import (
     apply_checklist,
     apply_effect_floor,
@@ -145,21 +166,22 @@ from vian_studio.planning.effects import (
 )
 from vian_studio.planning.formats import (
     FORMAT_KEYS,
-    FORMATS,
     PILLAR_FORMATS,
     VideoFormat,
+    all_formats,
     format_of,
     get_format,
     rank_candidates,
     resolve_format,
 )
 from vian_studio.planning.idea import idea_dish_problems, settle_idea
+from vian_studio.planning.knowledge_gate import approved_knowledge, gate_is_open
 from vian_studio.planning.prompts import (
     CONCEPT_PROMPT_VERSION,
     IDEA_COMPLETE_PROMPT_VERSION,
     QC_PROMPT_VERSION,
     STORYBOARD_PROMPT_VERSION,
-    SYSTEM_PROMPT,
+    TIMELINE_EFFECT_PROMPT_VERSION,
     TIMELINE_PROMPT_VERSION,
     AudioPolicyNote,
     ConceptRequest,
@@ -174,7 +196,8 @@ from vian_studio.planning.prompts import (
     render_qc_prompt,
     render_repair_prompt,
     render_storyboard_prompt,
-    render_timeline_prompt,
+    render_timeline,
+    system_prompt,
 )
 from vian_studio.planning.revise_batch import (
     WARN_FEEDBACK_OVERRIDDEN,
@@ -233,6 +256,7 @@ from vian_studio.planning.shortlist import (
 from vian_studio.planning.steam_lid import lid_time_scenes
 from vian_studio.planning.storyboard_follow import board_scene_ids, follow_report
 from vian_studio.planning.text_timing import animated_scene_ids
+from vian_studio.planning.thresholds import for_settings as effect_thresholds
 from vian_studio.planning.timeline_edit import fix_message
 from vian_studio.rendering.audio_policy import default_music_asset_id
 from vian_studio.repositories import (
@@ -246,6 +270,7 @@ from vian_studio.sources.frame_text import (
 )
 
 logger = logging.getLogger(__name__)
+install_effect_guard()  # every road that stores a timeline reviews its scene_effects
 
 PURPOSE_CONCEPTS = "concept_generate"
 PURPOSE_TIMELINE = "timeline_build"
@@ -641,6 +666,12 @@ class ClaudePlanner:
         self.dropped_concepts: list[dict[str, Any]] = []
         # What `fill_derived` adjusted in each attempt's answer (planning/derive.py), by run id.
         self._notes: dict[uuid.UUID, list[str]] = {}
+        # Was the effect step (planning/effect_prompt.py) in the last script prompt, schema and
+        # version? False for a request with no handbook or whose block did not fit.
+        self.effect_step_active = False
+        # The codes of the effect step of the last script prompt (a block that was shrunk or
+        # dropped by the wide guard): they reach the storyboard (planning/effect_prompt.py).
+        self.effect_warnings: list[str] = []
 
     @property
     def derived_notes(self) -> list[str]:
@@ -695,7 +726,7 @@ class ClaudePlanner:
             ConceptBatch,
             ctx,
             purpose=PURPOSE_CONCEPTS,
-            prompt_version=CONCEPT_PROMPT_VERSION,
+            prompt_version=versioned(CONCEPT_PROMPT_VERSION),
             prompt=render_concept_prompt(request),
             images=(),
             model=self._model(),
@@ -711,7 +742,9 @@ class ClaudePlanner:
             PlanningContext(pillar=request.pillar, format_candidates=request.format_options),
             purpose=PURPOSE_IDEA_COMPLETE,
             # A revision (S4b) is recorded as its own version: the answers can be told apart.
-            prompt_version=IDEA_COMPLETE_PROMPT_VERSION + ("+revise" if request.revision else ""),
+            prompt_version=versioned(
+                IDEA_COMPLETE_PROMPT_VERSION + ("+revise" if request.revision else "")
+            ),
             prompt=render_idea_complete_prompt(request),
             images=(),
             model=self._model(),
@@ -749,12 +782,22 @@ class ClaudePlanner:
         # Off: today's schema and prompt. On: the planner writes the compact answer and the
         # recorded prompt version says so, to compare ai_runs (settings.planning_compact_answer).
         compact = self._compact()
+        # One decision for the prompt, the answer schema and the version: the effect step is in
+        # all three or in none (a handbook whose block did not fit leaves nothing of itself).
+        rendered = render_timeline(request, compact=compact)
+        prompt, effects_on = rendered.text, rendered.effects_on
+        self.effect_step_active = effects_on
+        self.effect_warnings = list(rendered.warnings)
         return self._structured(
             TimelineDraft,
             ctx,
             purpose=PURPOSE_TIMELINE,
-            prompt_version=TIMELINE_PROMPT_VERSION + ("+compact" if compact else ""),
-            prompt=render_timeline_prompt(request, compact=compact),
+            prompt_version=versioned(
+                (TIMELINE_EFFECT_PROMPT_VERSION if effects_on else TIMELINE_PROMPT_VERSION)
+                + ("+compact" if compact else "")
+                + ("+fx" if effects_on else "")
+            ),
+            prompt=prompt,
             images=tuple(path for _, path in request.images),
             model=self._model(),
             image_scenes=tuple(scene_id for scene_id, _ in request.images),
@@ -784,16 +827,24 @@ class ClaudePlanner:
             ),
             min_dishes=min_dishes,
             prepare=lambda data: fill_derived(data, ctx),
-            schema=timeline_answer_schema() if compact else None,
+            schema=self._timeline_schema(effects_on, compact),
             compact_repair=compact,
         )
+
+    @staticmethod
+    def _timeline_schema(with_effects: bool, compact: bool) -> dict[str, Any] | None:
+        """The answer schema of the script step: None (the model's own) unless it is the compact
+        answer or the effect step is in the prompt (then `scene_effects` is part of it)."""
+        if compact:
+            return timeline_answer_schema(with_effects=with_effects)
+        return json_schema_for(TimelineDraft, with_effects=True) if with_effects else None
 
     def editorial_qc(self, request: EditorialQcRequest) -> EditorialQcResult:
         return self._structured(
             EditorialQcResult,
             PlanningContext(pillar=request.pillar),
             purpose=PURPOSE_QC,
-            prompt_version=QC_PROMPT_VERSION,
+            prompt_version=versioned(QC_PROMPT_VERSION),
             prompt=render_qc_prompt(request),
             images=request.storyboard[: self._qc_max_images()],
             model=self._model(qc=True),
@@ -819,7 +870,7 @@ class ClaudePlanner:
             StoryboardDraft,
             self.storyboard_context(request),
             purpose=PURPOSE_STORYBOARD,
-            prompt_version=STORYBOARD_PROMPT_VERSION,
+            prompt_version=versioned(STORYBOARD_PROMPT_VERSION),
             prompt=render_storyboard_prompt(request),
             images=tuple(path for _, path in request.images),
             model=self._model(),
@@ -876,7 +927,7 @@ class ClaudePlanner:
             request = ClaudeRequest(
                 purpose=purpose,
                 prompt_version=prompt_version,
-                system=SYSTEM_PROMPT,
+                system=system_prompt(),
                 prompt=current,
                 schema=schema,
                 images=images if sends_images else (),
@@ -1834,8 +1885,9 @@ class PlanningService:
         format_history = self._recent_formats()
         # Hints name other formats of the pillar staff chose; otherwise any format may help.
         hint_pillar = pillar.value if explicit else None
+        catalogue = all_formats()
         if forced_format is not None:
-            forced = FORMATS[forced_format]
+            forced = catalogue[forced_format]
             if not self._fits(forced, stats):
                 # Refused before any Claude call, in words staff can act on.
                 raise NotEnoughScenesError(
@@ -1846,7 +1898,7 @@ class PlanningService:
             feasible = {
                 key
                 for key in PILLAR_FORMATS[pillar.value]
-                if self._feasible(FORMATS[key], stats, scope)
+                if self._feasible(catalogue[key], stats, scope)
             }
             offered = rank_candidates(
                 pillar.value,
@@ -2216,6 +2268,7 @@ class PlanningService:
             revision=revision,
             storyboard=self._board_for_script(concept_id, storyboard),
             scene_review=scene_review,
+            effect_prompt=self._effect_prompt_input(shortlist, str(concept_id)),
         )
         try:
             result = self.planner.build_timeline(timeline_request)
@@ -2285,6 +2338,19 @@ class PlanningService:
             if HEAVY_TEXT_NOTICE not in notes and len(notes) < 10:
                 notes.append(HEAVY_TEXT_NOTICE)
                 timeline = timeline.model_copy(update={"editor_notes": notes})
+        # The effects the planner chose go through the review, whatever the road: only what the
+        # code accepts is stored, and what it dropped is said (planning/effect_guard.py).
+        effect_review = review_stored(
+            timeline.model_dump(mode="json"),
+            settings=self.settings,
+            terms=timeline_request.menu_terms,
+            scenes={s.scene_id: SceneInfo(s.tags, s.nhip) for s in shortlist},
+            offered=self.planner.effect_step_active,
+            always=True,
+        )
+        if effect_review.changed or timeline.scene_effects:
+            timeline = timeline.model_copy(update={"scene_effects": effect_review.effects})
+        step_warnings = [*self.planner.effect_warnings, *effect_review.warnings]
         result = result.model_copy(update={"timeline": timeline})
         kept_run_id = self.planner.kept_run_id
         derived_notes = list(self.planner.derived_notes)
@@ -2329,6 +2395,7 @@ class PlanningService:
             **self._cut_warnings(plan_report, house_fixes),
             **({"derived": derived_notes} if derived_notes else {}),
             **({"heavy_text_warnings": [HEAVY_TEXT_NOTICE]} if heavy_used else {}),
+            **({"effect_warnings": step_warnings} if step_warnings else {}),
             **(
                 {"scope_warnings": [GONE_CLIPS_WARNING.format(n=scope.gone)]}
                 if scope is not None and scope.gone
@@ -2720,7 +2787,7 @@ class PlanningService:
         names = MenuNames((entry.name, list(entry.aliases)) for entry in menu)
         # No format needs more than this many dishes: once found, stop checking (the checks are
         # the slow part), so `dishes` is exact below the cap and "enough" at it.
-        cap = max(fmt.min_dishes for fmt in FORMATS.values())
+        cap = max(fmt.min_dishes for fmt in all_formats().values())
         count = 0
         dishes: set[str] = set()
         with self.factory() as session:
@@ -2879,8 +2946,11 @@ class PlanningService:
     ) -> str:
         """The "Gợi ý kiểu khác" hint: formats `stats` allows (of `pillar` when given)."""
         keys = PILLAR_FORMATS[pillar] if pillar is not None else FORMAT_KEYS
+        catalogue = all_formats()
         others = [
-            FORMATS[key].name for key in keys if key != fmt.key and self._fits(FORMATS[key], stats)
+            catalogue[key].name
+            for key in keys
+            if key != fmt.key and self._fits(catalogue[key], stats)
         ]
         return f" {lead}: {', '.join(others)}." if others else ""
 
@@ -2896,6 +2966,43 @@ class PlanningService:
                 for item in items
                 if item.status is EvidenceStatus.VERIFIED
             )
+
+    def _round_labels(self) -> tuple[str, ...] | None:
+        """The labels the project's detector words gave the role "round" (m7's check needs them);
+        None when the words are not in this install or cannot be read."""
+        return round_labels_of(self.factory, self.settings)
+
+    def _effect_prompt_input(
+        self, shortlist: Sequence[ShortlistScene] | None = None, rotation_key: str = ""
+    ) -> EffectPromptInput | None:
+        """The effect step of the script prompt, or None when no handbook file is configured (or it
+        cannot be read: logged, and the prompt is the one without it). Only READY looks are offered
+        (`effect_ready`); one that needs the scene measured (m8) only when a scene of the
+        `shortlist` allows it (its facts' `kha_thi`). The looks are those the renderer lanes' own
+        checks found feasible on at least one scene of the `shortlist` (None: not checked). When
+        not all of them fit, the ones feasible on the most scenes are kept (`feasible_counts`),
+        equals in the order of a stable hash of `rotation_key` (the video's id)."""
+        registry = handbook_registry(self.settings)
+        if registry is None:
+            return None
+        scenes = list(shortlist or ())
+        feasible = {
+            look for scene in scenes for look in (scene.effect_facts or {}).get("kha_thi", ())
+        }
+        counts = feasible_counts(registry, [scene.effect_facts for scene in scenes])
+        knowledge = approved_knowledge(self.settings)
+        return effect_prompt_input(
+            registry,
+            knowledge_open=gate_is_open(self.settings),
+            seg_enabled=seg_available(self.settings),
+            knowledge_lines=knowledge.style_lines if knowledge else (),
+            thresholds=effect_thresholds(self.settings),
+            max_prompt_chars=self.settings.runtime_prompt_max_chars,
+            scene_feasible=feasible,
+            look_scenes=counts,
+            feasible_looks=None if shortlist is None else feasible,
+            rotation_key=rotation_key,
+        )
 
     def _menu_terms(self) -> dict[str, str]:
         """Undeclared-name detection terms from every item of the approved snapshot."""
@@ -3122,6 +3229,22 @@ class PlanningService:
             }
             corrections = load_corrections(session, list(scenes))
             labels = load_owner_labels(session, corrections, scene_ids=list(scenes))
+            effect_registry = handbook_registry(self.settings)
+            effects_configured = effect_registry is not None
+            # the looks the renderer lanes are asked about, scene by scene (`effect_feasible`)
+            effect_candidates = (
+                [
+                    effect_registry.specs[look]
+                    for look in candidate_looks(
+                        effect_registry,
+                        knowledge_open=gate_is_open(self.settings),
+                        seg_enabled=seg_available(self.settings),
+                    )
+                ]
+                if effect_registry is not None
+                else []
+            )
+            round_labels = self._round_labels() if effect_candidates else None
             shortlist: list[ShortlistScene] = []
             for hit in ranked:
                 scene = scenes.get(hit.scene_id)
@@ -3166,15 +3289,28 @@ class PlanningService:
                         score=hit.score,
                         transcript=scene.transcript,
                         ocr_text=ocr,
-                        tags=corrected_tags(
-                            tuple(sorted({tag.tag for tag in scene.tags})), correction
-                        ),
+                        tags=scene_tags(scene, correction),
                         quality=hit.quality,
                         recent_uses=hit.recent_uses,
                         planned_uses=hit.planned_uses,
                         previously_rejected=str(scene.id) in rejected,
                         keyframe=self._keyframe(scene.keyframes),
                         nhip=prompt_pace(scene.cut_profile),
+                        effect_facts=(
+                            scene_effect_facts(
+                                scene_tags(scene, correction),
+                                prompt_pace(scene.cut_profile),
+                                measured=scene_measures(scene, self.settings),
+                                registry=effect_registry,
+                                feasible=feasible_looks(
+                                    scene_blocks(
+                                        scene, effect_candidates, self.settings, round_labels
+                                    )
+                                ),
+                            )
+                            if effects_configured
+                            else None
+                        ),
                         owner_notes=correction.notes() if correction else (),
                         not_dishes=correction.removed_terms if correction else (),
                         verified_dishes=tuple(sorted(named[scene.id])),
@@ -3380,7 +3516,7 @@ class PlanningService:
         with self.factory() as session:
             row = Concept(
                 pillar=ContentPillar(draft.pillar),
-                prompt_version=IDEA_COMPLETE_PROMPT_VERSION,
+                prompt_version=versioned(IDEA_COMPLETE_PROMPT_VERSION),
                 summary=f"{draft.title}\nHook: {draft.hook}\n{draft.summary}",
                 data={
                     **draft.model_dump(mode="json"),
@@ -3402,7 +3538,7 @@ class PlanningService:
             rows = [
                 Concept(
                     pillar=ContentPillar(draft.pillar),
-                    prompt_version=CONCEPT_PROMPT_VERSION,
+                    prompt_version=versioned(CONCEPT_PROMPT_VERSION),
                     summary=f"{draft.title}\nHook: {draft.hook}\n{draft.summary}",
                     data={**draft.model_dump(mode="json"), **remembered},
                     status=ConceptStatus.PROPOSED,
@@ -3457,6 +3593,7 @@ class PlanningService:
             + list(report.get("scope_warnings") or [])
             + list(report.get("plan_warnings") or [])
             + list(report.get("heavy_text_warnings") or [])
+            + list(report.get("effect_warnings") or [])
             + [
                 str(w["message"])
                 for w in report.get("revision_warnings") or []

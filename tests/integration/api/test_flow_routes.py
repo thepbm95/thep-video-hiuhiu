@@ -1,6 +1,7 @@
 """Google Flow work packages (phase B, W1): prepare the package of a missing shot, only after the
 agreement to the cost; every package and every "Bỏ qua" is an `ai_suggestion` feedback event."""
 
+import copy
 import json
 import uuid
 from typing import Any
@@ -11,8 +12,10 @@ from tests.integration.api.conftest import ApiEnv
 from tests.integration.api.test_coverage_routes import library, seed, stored, stored_coverage
 
 from vian_studio.api.openapi import build_openapi
+from vian_studio.config import Settings
 from vian_studio.domain.enums import ConceptStatus
-from vian_studio.models import AuditEvent, FeedbackEvent, Scene
+from vian_studio.flow.templates import SITUATIONS
+from vian_studio.models import AuditEvent, Concept, FeedbackEvent, Scene
 from vian_studio.planning.display_text import find_banned_words, technical_codes
 
 
@@ -71,12 +74,56 @@ def ready(env: ApiEnv) -> tuple[uuid.UUID, list[str]]:
 
 def test_the_options_list_the_situations_the_cost_and_an_unknown_balance(env: ApiEnv) -> None:
     data = env.client.get("/api/flow/options").json()
-    assert len(data["situations"]) == 12
+    keys = [s["key"] for s in data["situations"]]
+    assert len(keys) == 11 and "hoi_nong_boc" not in keys  # the steam template is off by default
     assert data["situations"][0]["key"] == "dao_chao" and data["situations"][0]["label"]
     assert data["cost_credits"] == 10 and data["cost_label"] == "10 lượt mỗi lần tạo"
     assert data["balance"] == "Thiếu ở nguồn"
     for text in [*data["owner_steps"], *data["warnings"]]:
         assert not find_banned_words(text) and not technical_codes(text)
+
+
+def test_the_steam_template_is_gone_and_has_no_switch() -> None:
+    assert "hoi_nong_boc" not in {s.key for s in SITUATIONS}
+    assert not any("steam" in name for name in Settings.model_fields if name.startswith("flow_"))
+
+
+def retire_stored_job(env: ApiEnv, concept_id: uuid.UUID) -> str:
+    """The stored package of a template that no longer exists (as the real database may hold)."""
+    with env.factory() as session:
+        row = session.get(Concept, concept_id)
+        assert row is not None
+        data = copy.deepcopy(dict(row.data))
+        job = data["flow_jobs"][0]
+        job["situation"], job["situation_label"] = "hoi_nong_boc", "Hơi nóng bốc"
+        row.data = data
+        session.commit()
+        return str(job["id"])
+
+
+def test_a_package_of_the_removed_template_is_still_read_and_labelled(env: ApiEnv) -> None:
+    concept_id, ids = ready(env)
+    assert make(env, concept_id, body(ids)).status_code == 200
+    job_id = retire_stored_job(env, concept_id)
+    listed = env.client.get(f"/api/concepts/{concept_id}/flow-jobs")
+    assert listed.status_code == 200, listed.text
+    [job] = listed.json()["jobs"]
+    assert job["id"] == job_id and job["situation"] == "hoi_nong_boc"
+    assert job["situation_label"] == "Mẫu đã bỏ"
+    # it can still be set aside like any other package
+    path = f"/api/concepts/{concept_id}/flow-jobs/{job_id}/cancel"
+    assert env.client.post(path, headers=env.headers).status_code == 200
+
+
+def test_a_new_package_of_the_removed_template_is_refused_with_its_own_code(env: ApiEnv) -> None:
+    concept_id, ids = ready(env)
+    refused = make(env, concept_id, body(ids, situation="hoi_nong_boc"))
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "flow_template_retired"
+    assert "đã bỏ" in refused.json()["error"]["message"]
+    nothing_written(env, concept_id)
+    # a key that never existed stays an ordinary refusal
+    assert make(env, concept_id, body(ids, situation="biet_thu")).status_code == 422
 
 
 # ---- the agreement ------------------------------------------------------------------------------

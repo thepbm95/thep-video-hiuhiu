@@ -73,7 +73,7 @@ describe("SourcesListView", () => {
   it("hiển thị danh sách nguồn clip kèm huy hiệu trạng thái và số cảnh", async () => {
     vi.mocked(api.getSources).mockResolvedValue({
       items: mockSources,
-      total: 3, limit: 50, offset: 0,
+      total: 3, limit: 50, offset: 0, warnings: [],
     });
 
     render(<SourcesListView />);
@@ -94,7 +94,7 @@ describe("SourcesListView", () => {
   it("lọc danh sách nguồn theo nền tảng (TikTok, YouTube, Cục bộ)", async () => {
     vi.mocked(api.getSources).mockResolvedValue({
       items: mockSources,
-      total: 3, limit: 50, offset: 0,
+      total: 3, limit: 50, offset: 0, warnings: [],
     });
 
     render(<SourcesListView />);
@@ -114,7 +114,7 @@ describe("SourcesListView", () => {
   it("lọc danh sách nguồn theo trạng thái kiểm duyệt (sẵn sàng, đang xử lý, lỗi)", async () => {
     vi.mocked(api.getSources).mockResolvedValue({
       items: mockSources,
-      total: 3, limit: 50, offset: 0,
+      total: 3, limit: 50, offset: 0, warnings: [],
     });
 
     render(<SourcesListView />);
@@ -132,7 +132,7 @@ describe("SourcesListView", () => {
   });
 
   it("cho phép đồng bộ nguồn và theo dõi job phát sinh", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
     vi.mocked(api.syncSources).mockResolvedValue({
       id: "job-sync-1",
       kind: "source_sync",
@@ -163,7 +163,7 @@ describe("SourcesListView", () => {
   });
 
   it("hiển thị trạng thái rỗng khi chưa có video nguồn", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0, warnings: [] });
 
     render(<SourcesListView />);
 
@@ -173,7 +173,7 @@ describe("SourcesListView", () => {
   });
 
   it("hiển thị nút 'Nhập clip từ máy' và input chọn nhiều file video", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
 
     render(<SourcesListView />);
 
@@ -191,7 +191,7 @@ describe("SourcesListView", () => {
   });
 
   it("tải lên tuần tự từng file khi chọn nhiều file và tự động làm mới danh sách", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
     vi.mocked(api.computeFileHash).mockImplementation(async (file: any) => `hash-${file.name}`);
     vi.mocked(api.importSource).mockImplementation(async (file: any) => ({
       id: `job-upload-${file.name}`,
@@ -232,7 +232,7 @@ describe("SourcesListView", () => {
   });
 
   it("bỏ qua file bị trùng file đã có trong cùng đợt tải và hiển thị rõ lý do", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
     // Cả hai file trả về cùng hash
     vi.mocked(api.computeFileHash).mockResolvedValue("identical-sha256-hash");
     vi.mocked(api.importSource).mockResolvedValue({
@@ -272,7 +272,7 @@ describe("SourcesListView", () => {
   });
 
   it("một file tải lỗi không chặn các file tiếp theo và hiển thị lỗi từ server", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
     vi.mocked(api.computeFileHash).mockImplementation(async (file: any) => `hash-${file.name}`);
     vi.mocked(api.importSource).mockImplementation(async (file: any) => {
       if (file.name === "clip_huge.mp4") {
@@ -315,7 +315,7 @@ describe("SourcesListView", () => {
   });
 
   it("chặn file sai định dạng ngay tại giao diện mà không gọi API", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
 
     render(<SourcesListView />);
 
@@ -337,7 +337,7 @@ describe("SourcesListView", () => {
 
 
   it("không làm mất file khi người dùng thêm file mới trong lúc đang tải đợt trước và khử trùng giữa các đợt", async () => {
-    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0 });
+    vi.mocked(api.getSources).mockResolvedValue({ items: mockSources, total: 3, limit: 50, offset: 0, warnings: [] });
 
     vi.mocked(api.computeFileHash).mockImplementation(async (file: any) => {
       if (file.name === "batch1_file1.mp4" || file.name === "batch2_dup.mp4") return "hash-shared";
@@ -405,7 +405,7 @@ describe("SourcesListView", () => {
   it("thẻ clip có ảnh xem trước lấy từ thumbnail_url, alt tiếng Việt", async () => {
     vi.mocked(api.getSources).mockResolvedValue({
       items: [{ ...mockSources[0], thumbnail_url: "/api/media/keyframe-src-1-1" }, mockSources[1]],
-      total: 2, limit: 50, offset: 0,
+      total: 2, limit: 50, offset: 0, warnings: [],
     });
 
     render(<SourcesListView />);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { industryText } from "@/lib/industry";
 import { MapPin, Plus, Trash2 } from "lucide-react";
 import FilePick from "@/components/FilePick";
 import {
@@ -136,10 +137,10 @@ export default function RestaurantInfoSection() {
   };
 
   return (
-    <section id="restaurant" aria-label="Thông tin thương hiệu" className="p-6 rounded-2xl border border-slate-800 space-y-4">
+    <section id="restaurant" aria-label={industryText("brandInfo")} className="p-6 rounded-2xl border border-slate-800 space-y-4">
       <h2 className="text-lg font-bold text-white flex items-center gap-2">
         <MapPin className="w-5 h-5 text-orange-400" />
-        Thông tin thương hiệu
+        {industryText("brandInfo")}
       </h2>
       <p className="text-sm text-slate-400">{RESTAURANT_CARD_NOTE}</p>
       {loading ? (

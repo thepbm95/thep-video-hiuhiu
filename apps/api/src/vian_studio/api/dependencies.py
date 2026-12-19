@@ -103,6 +103,17 @@ def get_ai_provider(settings: SettingsDep, factory: FactoryDep) -> AiProvider:
         ) from exc
 
 
+def get_optional_ai_provider(settings: SettingsDep, factory: FactoryDep) -> AiProvider | None:
+    """Like `get_ai_provider` but a missing tool gives None, not a 503: for a route that has a
+    fallback of its own when the AI can not be asked (the detector word list), and that must
+    check other things (the industry, 409) before it. Building it makes no call."""
+    try:
+        return build_provider(settings_with_ai_provider(settings, factory), role="planner")
+    except ProviderMissing:
+        return None
+
+
 SceneSearchDep = Annotated[SceneSearchService, Depends(get_scene_search)]
 AiProviderDep = Annotated[AiProvider, Depends(get_ai_provider)]
+OptionalAiProviderDep = Annotated[AiProvider | None, Depends(get_optional_ai_provider)]
 ReviewsDep = Annotated[ReviewService, Depends(get_review_service)]

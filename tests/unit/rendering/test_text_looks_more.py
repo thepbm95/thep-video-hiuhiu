@@ -49,15 +49,25 @@ def pixels(image: Image.Image) -> np.ndarray:
 def test_the_looks_drawn_are_the_twelve_static_ones_and_the_twenty_others() -> None:
     assert len(MORE_LOOKS) == 20  # 17 of T11e and 12, 18, 26 of T11g
     assert set(MORE_DRAWERS) == set(MORE_LOOKS)
-    assert set(DRAWN_LOOKS) == set(STATIC_LOOKS) | set(MORE_LOOKS)
+    # B1/B1b: the seven chu-moi looks (m1, m2, m6, m7, m8, m9, m12) are drawn in their own module
+    assert set(DRAWN_LOOKS) == set(STATIC_LOOKS) | set(MORE_LOOKS) | {
+        "m1",
+        "m2",
+        "m6",
+        "m7",
+        "m8",
+        "m9",
+        "m12",
+    }
     assert set(DRAWN_LOOKS) == set(LOOK_IDS)  # every look of the list is drawn now
 
 
 def test_the_costly_looks_the_labels_and_the_piece_looks_are_named() -> None:
     assert EXPENSIVE_LOOKS == {"11", "14", "20", "23", "25", "31"}
     assert LABEL_LOOKS == {"16b", "16c"}
-    assert PIECE_LOOKS == {"9", "10", "26", "27", "30"}
-    assert EXPENSIVE_LOOKS | LABEL_LOOKS | PIECE_LOOKS <= set(MORE_LOOKS)
+    chu_moi = {"m1", "m2", "m6", "m7", "m8", "m9", "m12"}  # B1: they move piece by piece too
+    assert PIECE_LOOKS == {"9", "10", "26", "27", "30"} | chu_moi
+    assert EXPENSIVE_LOOKS | LABEL_LOOKS | (PIECE_LOOKS - chu_moi) <= set(MORE_LOOKS)
 
 
 @pytest.mark.parametrize("look", MORE_LOOKS)
