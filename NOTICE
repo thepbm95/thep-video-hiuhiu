@@ -14,3 +14,5 @@ Thành phần dò vùng người và vật (config regions_model; không thuộc
 
 - OWLv2 (google/owlv2-base-patch16-ensemble), Google. Giấy phép: Apache-2.0. https://huggingface.co/google/owlv2-base-patch16-ensemble ; mã: https://github.com/google-research/scenic/tree/main/scenic/projects/owl_vit
 - Tải về lúc chạy qua transformers, không kèm trong gói.
+
+Icon trong assets/icon/ do dự án tự vẽ bằng mã, cùng giấy phép với mã nguồn (tệp LICENSE).

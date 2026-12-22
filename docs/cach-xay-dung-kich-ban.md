@@ -14,6 +14,8 @@ Tài liệu này mô tả **phương pháp chung** để viết kịch bản vid
 8. **Không dùng hiệu ứng vẽ giả hơi nóng hoặc khói, dưới bất kỳ dạng nào.** Người duyệt đã loại vì nhìn giả.
 9. **Không chữ mẫu cố định.** AI hiểu dự án rồi viết chữ theo từng cảnh.
 
+Xem thêm: [cách làm một video từ đầu tới cuối](cach-lam-video.md), [hiệu ứng theo góc kể](hieu-ung-theo-goc-ke.md), [hướng dẫn quay](huong-dan-quay.md).
+
 ## 2. Quy trình năm bước
 
 | Bước | Làm gì | Ra gì |
@@ -32,6 +34,30 @@ Tài liệu này mô tả **phương pháp chung** để viết kịch bản vid
 - Hook ≤ 14 từ (`MAX_HOOK_WORDS`), có chữ từ giây 0, trong 1,5 s đầu; giọng ấm, đời thường. Giọng vận hành, khô (kiểu gọi số, báo trạng thái) làm người xem trượt qua.
 - Không nói người trong video là ai (nhóm khách, vai trò) khi chưa được xác nhận.
 - Có thể dùng các khung: hành trình một đối tượng từ đầu đến cuối; câu hỏi và đáp án ở cuối; trước và sau (sống/chín, thô/hoàn thiện); lý do người xem quay lại qua các chi tiết thật. Đây là gợi ý chưa duyệt, không phải mẫu bắt buộc.
+
+## 3a. Lối nghĩ khi lên câu chuyện (không phải khuôn)
+
+Đây là cách suy nghĩ, không phải công thức. Không chép lại một kiểu mở đầu hay một tuyến chuyện đã làm.
+
+**Viết, đọc lại, nảy ý, xếp lại.**
+1. Viết ra một bản.
+2. Đọc lại như người xem lần đầu.
+3. Chỗ nào thấy không hợp lý thì dựa vào chính chỗ đó mà nghĩ tiếp. Ý mới hay nảy ra ở đó.
+4. Sau đó mới xem bố cục cả bài: đoạn nào dời đi, câu nào đem xuống cuối, đoạn nào bỏ.
+
+Làm vài vòng rồi mới đưa người duyệt.
+
+**Lời liền mạch.** Câu sau đáp hoặc nối câu trước (vì, còn, mà, nên, đến lúc). Cách kiểm: chép hết lời, bỏ số cảnh, đọc một mạch. Chỗ nào bỏ đi mà câu trước sau không hụt thì viết lại.
+
+**Lời và hình nói cùng một điều.** Khen đôi tay đúng lúc món đang bay, nói lửa đúng lúc lửa bùng. Khoe món thì có lý lẽ: vì sao ngon, nhờ tay nghề nào.
+
+**Câu hỏi cuối không ghi đáp án.** Hỏi người xem chọn gì, thích gì, rồi để trống cho họ bình luận. Sau câu hỏi không hiện tên món.
+
+**Chơi chữ thì thưa.** Một cú chơi chữ đúng chỗ (ví dụ "bí mật" đảo thành "bật mí") rất đáng nhớ, và nên có hiệu ứng riêng làm nổi. Khoảng 2 đến 4 video mới dùng một lần.
+
+**Khi lời khô** (liệt kê, kể công) có hai đường: viết lại, hoặc để hiệu ứng ghép gánh nội dung thay cho câu đọc (ví dụ kính lúp soi mặt cắt, mũi tên chỉ ra tên từng thứ, đám mây suy nghĩ cho câu về tay nghề). Cách kiểm: che chữ đi cảnh vẫn vui; đọc riêng lời không thấy gượng.
+
+**Dùng kiến thức món.** Hiểu cách nấu, cách ăn rồi mới viết. Đừng coi đặc trưng của món (ví dụ hoàn thiện ngay tại bàn) là thiếu sót để làm kịch tính giả.
 
 ## 4. Bước 2 và 3: Cảnh cần và đối chiếu kho
 

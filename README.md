@@ -138,12 +138,25 @@ Không có migration mới (schema vẫn dừng ở 0011): tắt studio, cập n
 
 ---
 
+## Tài liệu làm video
+
+- [Cách làm một video từ đầu tới cuối](docs/cach-lam-video.md), kèm bảng xử lý theo cách quay.
+- [Hiệu ứng theo góc kể](docs/hieu-ung-theo-goc-ke.md): dùng khi nào, tránh khi nào, thông số dựng.
+- [Hướng dẫn quay bằng điện thoại](docs/huong-dan-quay.md).
+- [Cách xây dựng kịch bản](docs/cach-xay-dung-kich-ban.md).
+- [Kho icon](assets/icon/README.md).
+
+Các hiệu ứng mới mô tả trong những tài liệu này **chưa gắn vào phần mềm** của gói; muốn dùng phải tự dựng theo hướng dẫn.
+
+---
+
 ## 5. Cấu trúc thư mục
 
 | Thư mục / Tệp | Vai trò |
 |---|---|
 | `apps/api/` | Backend FastAPI, SQLAlchemy 2.0, Alembic migrations, worker, pipeline AI & FFmpeg |
 | `apps/web/` | Giao diện web Next.js (xuất tĩnh tại `apps/web/out`) |
+| `assets/icon/` | Icon tự vẽ và mã đặt icon lên khung hình |
 | `assets/fonts/` | Bộ 18 font tiếng Việt (SIL OFL 1.1) + cấu hình `font-packs.json` |
 | `samples/` | Mẫu JSON danh mục sản phẩm & hồ sơ thương hiệu trung tính để chạy thử |
 | `scripts/` | Script cài đặt/chạy/nối kho/sao lưu cho Windows (`.ps1`) và macOS (`.sh`), bộ quét riêng tư |
