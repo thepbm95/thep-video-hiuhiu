@@ -141,7 +141,8 @@ Không có migration mới (schema vẫn dừng ở 0011): tắt studio, cập n
 ## Tài liệu làm video
 
 - [Cách làm một video từ đầu tới cuối](docs/cach-lam-video.md), kèm bảng xử lý theo cách quay.
-- [Hiệu ứng theo góc kể](docs/hieu-ung-theo-goc-ke.md): dùng khi nào, tránh khi nào, thông số dựng.
+- [Hiệu ứng theo góc kể](docs/hieu-ung-theo-goc-ke.md): dùng khi nào, tránh khi nào, thông số dựng; chữ làm từ chất liệu, minh hoạ và các kiểu phối.
+- [Hoạt hình 2D và nhân vật](docs/hoat-hinh-2d-nhan-vat.md): vẽ nhân vật, dựng cảnh, chia việc và tiêu chí duyệt.
 - [Hướng dẫn quay bằng điện thoại](docs/huong-dan-quay.md).
 - [Cách xây dựng kịch bản](docs/cach-xay-dung-kich-ban.md).
 - [Kho icon](assets/icon/README.md).

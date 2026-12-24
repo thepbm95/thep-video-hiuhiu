@@ -5,6 +5,7 @@ Tài liệu này dành cho người có clip món ăn tự quay và muốn làm 
 - [Cách xây dựng kịch bản](cach-xay-dung-kich-ban.md)
 - [Hiệu ứng theo góc kể](hieu-ung-theo-goc-ke.md)
 - [Hướng dẫn quay](huong-dan-quay.md)
+- [Hoạt hình 2D và nhân vật](hoat-hinh-2d-nhan-vat.md)
 - [Sổ hiệu ứng có sẵn trong phần mềm](so-hieu-ung.md)
 
 Vài từ dùng trong tài liệu:
@@ -52,7 +53,7 @@ Chủ quán (hoặc người chịu trách nhiệm nội dung) duyệt kịch b�
 
 ### Bước 7. Chọn hiệu ứng
 - Chọn theo khoảnh khắc thật của cảnh, không theo "cho vui". Bảng tra: [hieu-ung-theo-goc-ke.md](hieu-ung-theo-goc-ke.md).
-- Một cảnh tối đa 3 hiệu ứng, tính cả hiệu ứng chữ và chuyển cảnh. Mỗi lúc chỉ một thứ chuyển động mạnh.
+- Một cảnh phối 2 đến 4 hiệu ứng khi bố trí hợp cảnh, tính cả hiệu ứng chữ và chuyển cảnh; một đã đủ ý thì dừng ở một. Mỗi lúc chỉ một thứ chuyển động mạnh.
 - Cảnh có động tác rõ (thả, rót, gắp) thì nên có điểm nhấn. Cũng phải có cảnh nghỉ: tối đa khoảng 80% số cảnh có hiệu ứng mạnh.
 - Hiệu ứng phải đủ to và đủ lâu để khách nhận ra.
 
@@ -108,3 +109,20 @@ Người lộ mặt trong clip chỉ dùng khi họ đã đồng ý.
 - [ ] Tên món đúng như thực đơn.
 - [ ] Đã mở khung cỡ thật và đã xem chạy tốc độ thật.
 - [ ] Không bịa số liệu, lời khen, chuyện quán.
+
+## 4. Bài học đã trả giá
+
+**Nền giật vì kéo chậm clip ngắn.** Clip ngắn mà kéo cho đủ giờ thì mỗi hình đứng 4 đến 5 khung, nhìn khựng.
+- Chọn đoạn đủ dài ở tốc độ gốc trước, rồi mới vẽ đồ hoạ lên. Thiếu thì đổi đoạn hoặc rút bài, đừng giữ hình.
+- Kiểm: tua từng khung ở đoạn nền; mỗi hình nguồn đứng tối đa 2 khung và đều nhau. Video 60 khung mỗi giây cần nguồn còn ít nhất 30 hình mỗi giây sau khi đổi tốc độ.
+- Hình đầu đứng 3 đến 4 khung thường do điểm bắt đầu rơi giữa hai hình: chỉnh giây bắt đầu đúng mốc hình.
+
+**Chữ viền dày thì các từ dính nhau.** Khoảng cách từ mặc định không đủ. Đo khe từ viền tới viền, để từ khoảng 0,27 cỡ chữ trở lên; thiếu chỗ thì giảm cỡ chữ. Phóng to soát cả dấu tiếng Việt, kẻo dấu dính nét chữ bên cạnh.
+
+**Vật treo thả nhanh rồi đứng cứng trông giả.** Thẻ, bảng, rèm thả chậm, đung đưa rồi tắt dần ít nhất 1 giây, mỗi vật lệch nhịp một chút.
+
+**Khung thử đẹp mà video vẫn lỗi.** Tay, muôi, đồ lạ lọt vào đúng những khung không được chụp thử. Xem dải khung cả đoạn, có khung đầu, khung cuối, chỗ chuyển và từng khung của giây cuối. Sửa sau khi đã soát thì soát lại đúng tệp sẽ giao.
+
+**Đừng ghi đè tệp đang được xem.** Xuất ra tệp tạm, giải mã hết một lượt (`ffmpeg -v error -xerror -i tam.mp4 -f null -` không in lỗi), rồi mới đổi sang một tên mới. Lệnh bị ngắt giữa chừng có thể để lại mp4 hỏng hoặc tệp cũ: kiểm bằng `ffprobe` và xem giờ tệp.
+
+**Nguyên liệu của hiệu ứng để cạnh mã.** Ảnh cắt, mặt nạ, file tham số mà đặt trong thư mục thử thì dọn một lần là hiệu ứng hỏng. Trước khi dọn, dựng lại từ thư mục mã và so với bản đã duyệt.
